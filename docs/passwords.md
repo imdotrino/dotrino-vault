@@ -86,6 +86,13 @@ guardar. La extensión enseña ese `denied` como «Tu bóveda no le da permiso a
 El log dice cuántos aparatos tienen el permiso cada vez que cambia
 (`passwords: serving N device(s)` o `passwords: no device may ask yet`).
 
+**Dar el permiso con la bóveda abierta basta** (vaultd 0.197.1). Al cambiar el acta (dar o
+quitar `passwords`, enrolar, revocar) la bóveda rehace también las envolturas de las
+contraseñas, y si nunca guardó una, estrena su llave en ese momento para los aparatos que
+tienen el permiso. Antes solo lo hacía al desbloquear: un aparato que recibía el permiso con
+la bóveda abierta veía «this device has no key for the profile password key» hasta cerrar y
+volver a abrir el perfil.
+
 ### Comprobar que una contraseña está y se repartió (2026-11-23)
 
 ```bash
