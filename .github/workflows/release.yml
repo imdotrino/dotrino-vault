@@ -275,3 +275,48 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" desktop/dist/*.zip --clobber
+
+  # ------------------------------------------------------------------------------------------
+  # EL ESPEJO PROPIO (dotrino-deps, S3): los archivos de la release, la firma de cada uno y el
+  # índice de la última versión. Es de donde se actualiza la bóveda (@dotrino/update ≥ 0.13.0):
+  # la API de GitHub sin credenciales da 60 consultas por hora por IP, y el 2026-12-05 una IP
+  # compartida se quedó sin ellas y la bóveda no pudo actualizarse (403). Dueño, ese día:
+  # salir de GitHub y npm.
+  #
+  # Va DESPUÉS de la release de GitHub y de los instaladores (si Windows o macOS fallan, sube lo
+  # que haya). La firma de cada archivo se pide aquí a la API con el token del workflow, que no
+  # tiene ese límite, y se guarda al lado como `<archivo>.sigstore.json`: la bóveda la comprueba
+  # igual que la de GitHub. Un archivo sin atestación para el job: no se sube nada sin firma.
+  #
+  # Sin token guardado: el rol `dotrino-deps-publisher` se asume por OIDC y solo escribe en
+  # `npm/*` y `releases/*`, y solo desde un tag.
+  mirror:
+    needs: [release, windows, macos]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bajar la release y la firma de cada archivo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir rel && cd rel
+          gh release download "$GITHUB_REF_NAME" -R "$REPO"
+          for f in *; do
+            h=$(sha256sum "$f" | cut -d' ' -f1)
+            gh api "repos/$REPO/attestations/sha256:$h" > "$f.sigstore.json"
+            n=$(node -p "(JSON.parse(require('fs').readFileSync('$f.sigstore.json','utf8')).attestations||[]).length")
+            if [ "$n" -lt 1 ]; then echo "::error::$f has no attestation: not mirroring it"; exit 1; fi
+            echo "$f: $n attestation(s)"
+          done
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::147464502454:role/dotrino-deps-publisher
+          aws-region: us-east-1
+      - name: Subir al espejo, con el índice de la última versión
+        working-directory: rel
+        run: |
+          npx --yes @dotrino/update@latest mirror --repo "${{ github.repository }}" --tag "$GITHUB_REF_NAME" --index \
+            $(for f in *; do echo --release "$f"; done) --upload s3://dotrino-deps
