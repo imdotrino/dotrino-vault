@@ -368,3 +368,15 @@ test('pedidos con la bóveda cerrada: sin `approve` en el acta se dice ESO; con 
   assert.equal(body.op, 'approvals')
   assert.ok(Array.isArray(body.items))
 })
+
+test('BORRAR: una cuenta sin aparatos se borra (su llave de comunicación no cuenta); con uno, el freno D12 para', async () => {
+  // La llave de comunicación de la bóveda es miembro del acta. Contarla como «otro
+  // dispositivo» impedía borrar cualquier cuenta (visto en Windows, 2026-12-05).
+  const sola = await mgr.add('Para borrar')
+  await mgr.remove(sola.id)
+  assert.ok(!mgr.summary().some((p) => p.id === sola.id), 'se borró')
+
+  const con = await mgr.add('Con aparato')
+  await pair(mgr.get(con.id))
+  await assert.rejects(mgr.remove(con.id), (e) => e.code === 'MASTER_WITH_MEMBERS')
+})

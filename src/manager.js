@@ -313,9 +313,14 @@ export async function startVaultManager ({ root = dataDir(), proxyUrl, log = con
           v.isMaster().catch(() => false),
           v.profileMembers().catch(() => ({ members: [] }))
         ])
+        // Se cuentan los OTROS: la llave de comunicación de esta misma bóveda es un
+        // miembro del acta (`vault` = esta maestra), pero se borra con ella. Contarla
+        // impedía borrar cualquier cuenta, aunque no tuviera ni un aparato.
+        const members = record?.members || []
+        const me = members.find((m) => m.isMe)?.pub
         assertCanRemove({
           isMaster,
-          memberCount: (record?.members || []).length,
+          memberCount: members.filter((m) => !(me && m.vault === me)).length,
           sealerCount: (record?.sealers || []).length || 1,
           name: profiles.get(id)?.name || id
         })
