@@ -78,9 +78,13 @@ dotrino-vault caps <ID> +unattended     # que NO pida el visto bueno (por defect
 invitación de la bóveda, seis caracteres que muestra el aparato y se teclean aquí, cert
 firmado por la maestra y entrada en el acta.
 
-El mostrador se levanta **en cuanto** alguien tiene el permiso, sin reiniciar el vault.
-Si no lo tiene nadie no se levanta, porque sin a quién responder crear la llave sería
-crear un secreto que nadie pidió.
+El mostrador está **siempre** levantado (desde vaultd 0.196.0, 2026-12-05). Levantarlo no
+crea ninguna llave. Un aparato sin el permiso recibe `denied` («este aparato no puede pedir
+contraseñas») en vez de silencio: antes, con nadie con el permiso, el mostrador no existía,
+el pedido no tenía respuesta y la extensión se quedaba en «sincronizando» o colgada al
+guardar. La extensión enseña ese `denied` como «Tu bóveda no le da permiso a este aparato».
+El log dice cuántos aparatos tienen el permiso cada vez que cambia
+(`passwords: serving N device(s)` o `passwords: no device may ask yet`).
 
 ### Comprobar que una contraseña está y se repartió (2026-11-23)
 
