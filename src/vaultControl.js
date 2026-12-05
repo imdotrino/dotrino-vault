@@ -171,6 +171,9 @@ function signalOrCleanup (sig, reqFiles) {
  * bóveda esté vacía o rota.
  */
 function assertOpen (d) {
+  // Y SIN CUENTA: una instalación nueva nace vacía. No es que esté rota ni vacía de
+  // aparatos: falta crear (o traer) la cuenta, y eso es lo que hay que decir.
+  if (d?.noAccount) throw coded('this vault has no account yet: create one or join one (dotrino-vault profile add <name>)', 'NO_ACCOUNT')
   if (d?.locked) throw coded('profile locked: unlock it with your password (dotrino-vault unlock)', 'PROFILE_LOCKED')
   return d
 }

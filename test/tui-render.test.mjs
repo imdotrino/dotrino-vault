@@ -1276,3 +1276,37 @@ test('Permisos: un cajón que no vale no entra al borrador, y la llave de la bó
   st.capsFor = { pub: 'COMM', deviceId: 'CC00-0000' }
   assert.ok(!V.capsRows(st, t).some((r) => r.meta?.drawer), 'la llave de comunicación no se convierte')
 })
+
+test('sin cuentas (instalación nueva): la lista propone crear o unirse, y Enter abre cada una', async () => {
+  const term = fakeTerm(80, 24)
+  const st = baseState({ profiles: { current: null, profiles: [] }, devices: null, secrets: null })
+  V.render(term, st)
+  assertClean(term, 80, 24)
+  const pantalla = term.last.join('\n')
+  assert.match(pantalla, /todavía no tiene ninguna cuenta/)
+  assert.match(pantalla, /Crear una cuenta nueva/)
+  assert.match(pantalla, /Unirme a mi cuenta/)
+  // La ayuda solo ofrece lo que se puede hacer sin cuenta: nada de renombrar ni borrar.
+  assert.doesNotMatch(pantalla, /renombrar|borrar/)
+
+  const filas = V.profileRows(st, term.t).filter((r) => r.sel)
+  assert.deepEqual(filas.map((r) => r.meta.action), ['new', 'join'])
+
+  // Enter en «crear» pregunta el nombre; en «unirse», la invitación.
+  await V.onKeyProfiles(term, st, { name: 'enter' })
+  assert.match(st.input?.label || '', /Nombre de la nueva bóveda/)
+  st.input = null
+  await V.onKeyProfiles(term, st, { name: 'down' })
+  await V.onKeyProfiles(term, st, { name: 'enter' })
+  assert.match(st.input?.label || '', /Invitación de la otra bóveda/)
+  st.input = null
+  // Y las teclas de perfil no reciben una acción: `r` no abre «renombrar».
+  await V.onKeyProfiles(term, st, { name: 'char', ch: 'r' })
+  assert.equal(st.input, null)
+})
+
+test('mientras la lista carga (null) no se propone crear una cuenta', () => {
+  const term = fakeTerm(80, 24)
+  const st = baseState({ profiles: null })
+  assert.equal(V.profileRows(st, term.t).length, 0)
+})

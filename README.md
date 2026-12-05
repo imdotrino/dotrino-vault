@@ -158,6 +158,14 @@ tarball), de **Windows** (`-setup.exe`) y de **macOS** (`Dotrino Vault.app`), **
 comando** (`npx`, en cualquier sistema con Node) y **Docker**. Los instaladores traen
 además **la ventana** (ver abajo); `npx` y Docker, la TUI.
 
+**Una instalación nueva nace sin cuentas.** La primera pantalla (ventana o TUI) ofrece las
+dos salidas: **crear una cuenta nueva** o **unirte a la tuya**, que ya vive en otra bóveda
+(allí pulsas `p` y pegas aquí la invitación). Por comandos: `dotrino-vault profile add
+<nombre>` o `dotrino-vault join <invitación>`. Hasta entonces, lo que necesita una cuenta
+(`pair`, `devices`…) contesta que no la hay. La única que nace con su cuenta es la que no
+tiene a nadie delante: un contenedor o una Lambda con su proveedor de clave en el entorno
+(`DOTRINO_KMS_KEY_ID`, `DOTRINO_KEK_CMD`).
+
 ### La ventana (`desktop/`)
 
 Una app de escritorio con **las mismas pantallas que la TUI**: bóvedas, aparatos,

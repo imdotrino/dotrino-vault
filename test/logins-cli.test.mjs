@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { client as opaqueClient } from '@dotrino/opaque'
 import { makeDeviceKey, makeDeviceEncKey } from '@dotrino/identity/capabilities'
@@ -87,6 +87,11 @@ test.before(async () => {
   const until = Date.now() + 30000
   while (Date.now() < until && !fs.existsSync(path.join(dir, 'state.json'))) await sleep(200)
   assert.ok(fs.existsSync(path.join(dir, 'state.json')), 'the daemon started')
+  // Una instalación nueva nace sin cuentas: se crea la suya, como haría el dueño.
+  const r = spawnSync(process.execPath, [path.join(path.dirname(DAEMON), 'dotrino-vault.js'), 'profile', 'add', 'Prueba'], {
+    env: { ...process.env, DOTRINO_VAULT_DIR: dir }, encoding: 'utf8', timeout: 30000
+  })
+  assert.equal(r.status, 0, r.stderr)
 })
 
 test.after(() => {

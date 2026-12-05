@@ -271,6 +271,11 @@ const es = {
   vaultNowActive: (name) => `Bóveda activa: ${name}`,
   newVaultLabel: 'Nombre de la nueva bóveda',
   newVaultHint: 'crea una identidad nueva y vacía',
+  noAccountsIntro: 'Esta bóveda todavía no tiene ninguna cuenta. Crea una nueva, o únete a la que ya tienes en otra bóveda.',
+  firstCreate: 'Crear una cuenta nueva',
+  firstCreateHint: 'una identidad nueva y vacía, guardada en esta computadora',
+  firstJoin: 'Unirme a mi cuenta',
+  firstJoinHint: 'tu cuenta ya vive en otra bóveda: allí pulsa p y pega aquí la invitación que te enseña',
   nameEmpty: 'El nombre no puede estar vacío',
   creatingVault: 'Creando bóveda…',
   vaultCreated: (name) => `Bóveda creada: ${name}`,
@@ -553,6 +558,7 @@ const es = {
   // INGLÉS: new/rename/delete/password/unlock/locK/pair/approve/revoke/refresh/
   // language/quit); lo único que se traduce es la palabra que las explica.
   // Segmentos, no una línea: si no caben en una, el render los reparte en varias.
+  helpProfilesEmpty: ['↑↓', 'Enter elegir', 'n nueva', 'j unirse', 's ajustes', 'l English', 'q salir'],
   helpProfiles: ['↑↓', 'Enter entrar', 'p emparejar', 'j unirse', 'n nueva', 'r renombrar', 'd borrar', 'c clave', 'x quitar-clave', 'y llaves', 'o respaldo', 'u desbloq', 'k bloquear', 's ajustes', 'l English', 'q salir'],
   // La barra dice lo que se PUEDE hacer AHORA, no todo lo que existe: aprobar/rechazar solo
   // valen si hay alguien esperando, y renombrar/revocar solo si hay un aparato seleccionado.
@@ -859,6 +865,11 @@ const en = {
   vaultNowActive: (name) => `Active vault: ${name}`,
   newVaultLabel: 'Name of the new vault',
   newVaultHint: 'creates a new, empty identity',
+  noAccountsIntro: 'This vault has no account yet. Create a new one, or join the one you already have in another vault.',
+  firstCreate: 'Create a new account',
+  firstCreateHint: 'a new, empty identity, kept on this computer',
+  firstJoin: 'Join my account',
+  firstJoinHint: 'your account already lives in another vault: press p there and paste here the invitation it shows',
   nameEmpty: 'The name cannot be empty',
   creatingVault: 'Creating vault…',
   vaultCreated: (name) => `Vault created: ${name}`,
@@ -1117,6 +1128,7 @@ const en = {
   helpInput: 'Enter confirm · Esc cancel · Ctrl-U clear',
   helpConfirm: 'y confirm · n/Esc cancel',
 
+  helpProfilesEmpty: ['↑↓', 'Enter choose', 'n new', 'j join', 's settings', 'l Español', 'q quit'],
   helpProfiles: ['↑↓', 'Enter open', 'p pair', 'j join', 'n new', 'r rename', 'd delete', 'c password', 'x drop-password', 'y keys', 'o backup', 'u unlock', 'k lock', 's settings', 'l Español', 'q quit'],
   helpDevices: ({ pending, hasDevices, isService, drafts, curBlocked } = {}) => [
     '←→ tab', '↑↓', 'p pair',

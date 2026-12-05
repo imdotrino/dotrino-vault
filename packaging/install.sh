@@ -123,6 +123,7 @@ Done. The vault runs as a service: it restarts itself and starts at boot.
 
   Status:        dotrino-vault status
   Live logs:     journalctl --user -u dotrino-vault -f
+  Your account:  dotrino-vault profile add <name>   (a new install starts with none)
   Pair a device: dotrino-vault pair        (shows a QR for your phone/laptop)
   Uninstall:     sh uninstall.sh
 

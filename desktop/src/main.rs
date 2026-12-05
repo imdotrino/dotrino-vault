@@ -168,6 +168,9 @@ struct View {
     rows: Option<Vec<Row>>,
     #[serde(default)]
     selected: i64,
+    /// Un clic ya elige (la pantalla lo dice: p. ej. la de sin cuentas, crear / unirse).
+    #[serde(default)]
+    click_activates: bool,
     #[serde(default)]
     body: Option<Vec<Vec<Sp>>>,
     #[serde(default)]
@@ -360,7 +363,7 @@ impl App {
             }
             Message::RowClick(idx) => {
                 let Some(v) = &self.view else { return Task::none() };
-                if click_activates(&v.screen) {
+                if v.click_activates || click_activates(&v.screen) {
                     self.send(serde_json::json!({ "activate": idx }).to_string());
                 } else {
                     self.send(serde_json::json!({ "select": idx }).to_string());

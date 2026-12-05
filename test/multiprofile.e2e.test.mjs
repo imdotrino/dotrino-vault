@@ -41,6 +41,7 @@ before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-mp-e2e-'))
   const { startVaultManager } = await import('../src/manager.js')
   mgr = await startVaultManager({ root, proxyUrl, log: () => {} })
+  await mgr.add('Perfil 1') // una instalación nueva nace sin cuentas
   await mgr.add('Trabajo')
 })
 
@@ -193,7 +194,7 @@ test('con la maestra sellada, reiniciar y `unlock` ABRE el perfil (no solo quita
   const m1 = await startVaultManager({ root: root3, proxyUrl, log: () => {} })
   let id
   try {
-    id = m1.list()[0].id
+    id = (await m1.add('Perfil 1')).id
     await m1.profiles.setPassword(id, 'frase-de-prueba-larga')
     await m1.unlock(id, 'frase-de-prueba-larga')   // aquí se sella la maestra
     await m1.lock(id)
@@ -223,7 +224,7 @@ test('una contraseña MALA no deja el perfil «abierto pero cerrado»', async ()
   const m1 = await startVaultManager({ root: root4, proxyUrl, log: () => {} })
   let id
   try {
-    id = m1.list()[0].id
+    id = (await m1.add('Perfil 1')).id
     await m1.profiles.setPassword(id, 'frase-de-prueba-larga')
     await m1.unlock(id, 'frase-de-prueba-larga')
     await m1.lock(id)
@@ -250,7 +251,7 @@ test('BLOQUEO AUTOMÁTICO: se cierra solo sin usarse, y el dispositivo sigue sir
   // comprobar que sigue abierta. Aquí no llegó a fallar, pero era cuestión de suerte.
   const m2 = await startVaultManager({ root: root2, proxyUrl, log: () => {}, autoLockMs: 800 })
   try {
-    const [p] = m2.list()
+    const p = await m2.add('Perfil 1')
     const vault = m2.get(p.id)
     const dev = await pair(vault)
     await m2.profiles.setPassword(p.id, 'frase-de-prueba-larga')
@@ -307,7 +308,7 @@ test('estrenar la llave de comunicación al abrir deja la bóveda alcanzable EN 
   const m1 = await startVaultManager({ root: raiz, proxyUrl, log: () => {} })
   let id, dev
   try {
-    id = m1.list()[0].id
+    id = (await m1.add('Perfil 1')).id
     dev = await pair(m1.get(id))
     await m1.profiles.setPassword(id, 'frase-de-prueba-larga')
     // EL `unlock` DE EN MEDIO ES LO QUE SELLA LA MAESTRA, y sin él este test no prueba

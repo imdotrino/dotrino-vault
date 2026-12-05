@@ -30,7 +30,7 @@ const chalresp = () => ({ kind: 'chalresp', challenge: crypto.randomBytes(32).to
 async function nuevo () {
   const root = tmp()
   const p = openProfiles(root, { autoLockMs: 0 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   return { root, p, id }
 }
 

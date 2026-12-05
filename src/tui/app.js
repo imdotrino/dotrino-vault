@@ -357,6 +357,20 @@ function wrapWords (text, width) {
 function profileRows (st, t) {
   const i = L(st)
   const list = st.profiles?.profiles || []
+  // SIN CUENTAS (instalación nueva): en vez de una lista vacía, las dos salidas que hay.
+  // Se espera a tener la lista: mientras carga, `st.profiles` es null y no hay que
+  // proponer crear una cuenta a quien ya tiene varias.
+  if (st.profiles && !list.length) {
+    return [
+      { text: ' ' + t.muted(i.noAccountsIntro), sel: false },
+      { text: '', sel: false },
+      { text: ` ${t.bold(i.firstCreate)}`, sel: true, meta: { action: 'new' } },
+      { text: t.muted('     ' + i.firstCreateHint), sel: false },
+      { text: '', sel: false },
+      { text: ` ${t.bold(i.firstJoin)}`, sel: true, meta: { action: 'join' } },
+      { text: t.muted('     ' + i.firstJoinHint), sel: false }
+    ]
+  }
   return list.map((p) => {
     const mark = p.current ? t.accent('●') : ' '
     const lk = !p.protected
@@ -364,6 +378,22 @@ function profileRows (st, t) {
       : `${p.locked ? t.warn(i.locked) : t.ok(i.unlocked)} ${t.muted('· ' + doorsSummary(i, p))}`
     const name = p.current ? t.bold(p.name || i.noName) : (p.name || i.noName)
     return { text: ` ${mark} ${name}   ${t.muted(p.id)}   ${t.muted(p.fingerprint || '—')}   ${lk}`, sel: true, meta: p }
+  })
+}
+
+/** `n`: una bóveda (cuenta) nueva y vacía. También la primera, desde la pantalla sin cuentas. */
+function promptNewVault (term, st) {
+  const i = L(st)
+  setInput(st, {
+    label: i.newVaultLabel,
+    hint: i.newVaultHint,
+    onSubmit: async (name) => {
+      st.input = null
+      if (!name.trim()) { flash(st, i.nameEmpty, 'danger'); return }
+      const r = await guard(term, st, i.creatingVault, () => vc.addProfile(name.trim()))
+      if (r.ok) { flash(st, i.vaultCreated(name.trim())); st.sel.profiles = 0; await refreshProfiles(term, st) }
+    },
+    onCancel: () => { st.input = null }
   })
 }
 
@@ -1105,6 +1135,12 @@ async function refreshAll (term, st, api = vc) {
   // hacer.
   const p = await guard(term, st, L(st).loadingVaults, () => api.listProfiles())
   if (p.ok) st.profiles = p.v
+  // Sin cuentas todavía (instalación nueva): no hay contenido que pedir, y pedirlo solo
+  // pintaría un error rojo encima de la pantalla que propone crear o unirse.
+  if (p.ok && !(p.v?.profiles || []).length) {
+    st.devices = null; st.secrets = null; st.members = []; st.blocked = []; st.me = undefined; st.capsDrafts = {}; st.cnDrafts = {}
+    return
+  }
   // Cerrada: no se pide su contenido, y tampoco se enseña un error por mirarla desde
   // fuera. Lo que hubiera cargado se suelta, para no dejar en pantalla lo de antes.
   if (activeLocked(st)) {
@@ -1291,10 +1327,17 @@ async function onKeyProfiles (term, st, key) {
   const rows = profileRows(st, term.t)
   const sels = rows.filter((r) => r.sel).map((r) => r.meta)
   moveSel(st, key, 'profiles', sels.length)
-  const cur = sels[Math.min(st.sel.profiles, sels.length - 1)]
+  const pick = sels[Math.min(st.sel.profiles, sels.length - 1)]
   const ch = key.name === 'char' ? key.ch.toLowerCase() : null
+  // En la pantalla sin cuentas las filas son ACCIONES (crear / unirse), no perfiles: nada
+  // de lo que va sobre un perfil (entrar, renombrar, borrar…) puede recibir una.
+  const cur = pick?.action ? null : pick
 
-  if (key.name === 'enter' && cur) {
+  if (key.name === 'enter' && pick?.action === 'new') {
+    promptNewVault(term, st)
+  } else if (key.name === 'enter' && pick?.action === 'join') {
+    promptJoin(term, st)
+  } else if (key.name === 'enter' && cur) {
     // Entrar a la bóveda: la activa (si no lo estaba ya) y pasa a sus pestañas
     // (Dispositivos/Scopes) — así siempre es explícito de qué bóveda son los ítems.
     //
@@ -1332,17 +1375,7 @@ async function onKeyProfiles (term, st, key) {
   } else if (ch === 'j') {
     promptJoin(term, st)
   } else if (ch === 'n') {
-    setInput(st, {
-      label: i.newVaultLabel,
-      hint: i.newVaultHint,
-      onSubmit: async (name) => {
-        st.input = null
-        if (!name.trim()) { flash(st, i.nameEmpty, 'danger'); return }
-        const r = await guard(term, st, i.creatingVault, () => vc.addProfile(name.trim()))
-        if (r.ok) { flash(st, i.vaultCreated(name.trim())); await refreshProfiles(term, st) }
-      },
-      onCancel: () => { st.input = null }
-    })
+    promptNewVault(term, st)
   } else if (ch === 'r' && cur) {
     await ensureUnlocked(term, st, cur, (p = cur) => setInput(st, {
       label: i.renameLabel(p.name || p.id),
@@ -2883,7 +2916,7 @@ const tabLabel = (i, k) => ({ devices: i.tabDevices, secrets: i.tabSecrets, pass
  */
 const helpSegs = (i, screen, st = {}) => {
   const segs = {
-    profiles: i.helpProfiles,
+    profiles: st.profiles && !(st.profiles.profiles || []).length ? i.helpProfilesEmpty : i.helpProfiles,
     devices: i.helpDevices,
     secrets: i.helpSecrets,
     logins: i.helpLogins,
@@ -3179,6 +3212,9 @@ export function viewModel (st, t) {
       : { text: i.updateNotApproved(u.version, day(u.askedAt)), kind: 'warn' }
   } else if (st.update?.release) vm.notice = { text: i.updateAvailable(st.update.release.version), kind: 'warn' }
 
+  // UN CLIC YA ELIGE en la pantalla sin cuentas: sus dos filas son acciones (crear /
+  // unirse), no algo que se señala para luego hacer otra cosa. La ventana lo lee de aquí.
+  if (st.screen === 'profiles' && st.profiles && !(st.profiles.profiles || []).length) vm.clickActivates = true
   if (INNER_TABS.includes(st.screen)) vm.tabs = INNER_TABS.map((k) => ({ key: k, label: tabLabel(i, k), active: st.screen === k }))
   else vm.title = title(i, st.screen)
 

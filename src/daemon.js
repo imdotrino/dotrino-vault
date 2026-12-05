@@ -158,9 +158,14 @@ export async function runDaemon () {
    * siguen firmando, leyendo y guardando, porque la bóveda es de ellos tanto como de esta
    * pantalla. Lo que se protege es la consola, que es donde se administra y donde se mira.
    */
+  const NO_ACCOUNT = 'this vault has no account yet: create one or join one (dotrino-vault profile add <name>)'
   const resolveTarget = (req) => {
     try {
       const id = req?.profile ? mgr.resolve(req.profile) : mgr.currentId()
+      // SIN CUENTAS TODAVÍA: una instalación nueva nace vacía (`profiles.js`, `migrate`) y
+      // el dueño crea o trae la suya. Se marca para que cada petición CONTESTE que no hay
+      // cuenta en vez de quedarse callada, que para quien espera es lo mismo que colgarse.
+      if (!id) return { id: null, vault: null, locked: false, noAccount: true }
       const locked = mgr.profiles.isLocked(id)
       // ESTO CUENTA COMO USO: el candado se cierra solo a los 5 min de no usarse
       // (`profiles.js`), y quien lo usa es esta consola. Va aquí y no en cada `case`
@@ -175,6 +180,7 @@ export async function runDaemon () {
   const targetOf = (req) => {
     const t = resolveTarget(req)
     if (!t) return null
+    if (t.noAccount) { console.error('[vault] this vault has no account yet: request refused (create one or join one)'); return null }
     if (t.locked) { console.error('[vault] profile %s is locked: request refused (unlock it to use this console)', t.id); return null }
     return t.vault
   }
@@ -196,6 +202,10 @@ export async function runDaemon () {
       // secretos, sin poder firmar como el usuario ni leer sus datos.
       const pairReq = readJsonSafe(pairReqFile); rm(pairReqFile)
       const locked = resolveTarget(pairReq)
+      if (locked?.noAccount) {
+        ipcWrite(pairFile, { v: 2, at: Date.now(), noAccount: true, error: NO_ACCOUNT })
+        return console.error('[vault] pairing refused: %s', NO_ACCOUNT)
+      }
       if (locked?.locked) {
         // Se responde por el MISMO archivo que espera quien pidió el QR: si no, se queda
         // mirando una pantalla vacía hasta que se agote el tiempo, sin saber por qué.
@@ -923,11 +933,13 @@ export async function runDaemon () {
       // El id de la petición vuelve en cada volcado, para que quien espera sepa que le
       // contestan a ÉL y no lea el volcado de la vuelta anterior (ver `waitFor`).
       const reqId = dumpReq?.id || null
-      if (t.locked) {
-        // BLOQUEADO: se contesta que lo está, y nada más. Los volcados se escriben igual
+      if (t.locked || t.noAccount) {
+        // BLOQUEADO (o SIN CUENTA): se contesta que lo está, y nada más. Los volcados se escriben igual
         // (quien pregunta espera una respuesta, no un plantón) pero VACÍOS: ni aparatos, ni
         // nombres de variables, ni acta. Antes el candado no tapaba ninguna de las tres.
-        const closed = { v: 1, at: Date.now(), req: reqId, profile: t.id, locked: true }
+        const closed = t.noAccount
+          ? { v: 1, at: Date.now(), req: reqId, profile: null, noAccount: true }
+          : { v: 1, at: Date.now(), req: reqId, profile: t.id, locked: true }
         if (dumpReq) {
           ipcWrite(secretsListFile, { ...closed, ns: {}, dev: [] })
           ipcWrite(devFile, { ...closed, issued: [], revoked: [] })
@@ -936,7 +948,7 @@ export async function runDaemon () {
         rm(meReqFile)
         if (meReq) {
           let me = null
-          try { me = profileToShow(t.vault, { conPrivados: false }) } catch (e) { console.error('[vault] could not dump the profile:', e.message) }
+          try { if (t.vault) me = profileToShow(t.vault, { conPrivados: false }) } catch (e) { console.error('[vault] could not dump the profile:', e.message) }
           ipcWrite(meFile, { ...closed, req: meReq.id || null, me })
         }
         return

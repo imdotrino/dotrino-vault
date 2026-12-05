@@ -153,7 +153,7 @@ function cmdStatus () {
     console.log('  ⚠ el servicio corre la versión %s (binario instalado: %s).', s.version, VERSION)
     console.log('    Si acabas de actualizar, se pone al día solo en uno o dos minutos. Si no:  %s', RESTART_HINT)
   }
-  console.log('  fingerprint : %s', s.fingerprint)
+  console.log('  fingerprint : %s', s.fingerprint || (s.profiles?.length ? '—' : 'sin cuenta todavía (créala con  dotrino-vault profile add <nombre>  o únete con  dotrino-vault join)'))
   console.log('  proxy       : %s', s.proxy)
   console.log('  pid         : %s%s', s.pid, up ? '' : ' (no responde)')
   console.log('  datos       : %s', dir)
@@ -235,6 +235,11 @@ function showChallenge (pe) {
  * pantalla, no la bóveda.
  */
 function assertOpen (d) {
+  if (d?.noAccount) {
+    console.error('Esta bóveda todavía no tiene ninguna cuenta. Crea una con:  dotrino-vault profile add <nombre>')
+    console.error('o únete a la tuya con:  dotrino-vault join <invitación>')
+    process.exit(1)
+  }
   if (d?.locked) {
     console.error('Perfil bloqueado. Ábrelo con:  dotrino-vault unlock')
     process.exit(1)

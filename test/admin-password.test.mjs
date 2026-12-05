@@ -35,7 +35,7 @@ const llave = async () => {
 async function cuenta () {
   const root = tmp()
   const P = openProfiles(root, { autoLockMs: 0 })
-  const { id } = await P.migrate(llave)
+  const { id } = await P.add('Perfil 1', { mintKey: llave })
   await P.setPassword(id, PRINCIPAL)
   await P.unlock(id, PRINCIPAL)
   return { root, P, id }

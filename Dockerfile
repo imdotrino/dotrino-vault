@@ -29,6 +29,9 @@
 #   alcanzarla (`docker exec`, `kubectl exec`, `aws ecs execute-command`) — no es un
 #   defecto, es lo que significa «enseñar algo y recibir una respuesta».
 #
+#     docker exec dotrino-vault dotrino-vault profile add <nombre>
+#     → la cuenta. Un contenedor con KMS (`DOTRINO_KMS_KEY_ID`) ya nace con ella; sin
+#       KMS una instalación nueva nace vacía (dueño, 2026-12-05) y hay que crearla.
 #     docker exec dotrino-vault dotrino-vault pair --admin --quiet
 #     → escupe UNA línea: la invitación. Ábrela (o pégala) en vault.dotrino.com/vault
 #     → el navegador enseña un código:

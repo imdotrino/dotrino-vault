@@ -119,6 +119,7 @@ Dotrino Vault installed.
   - If you are UPGRADING, the old service is still running: restart it with
       systemctl --user restart dotrino-vault
   - Check status:             dotrino-vault status
+  - Create your account:      dotrino-vault profile add <name>   (or open the vault window)
   - Connect a device:         dotrino-vault pair
 Your data lives in ~/.local/share/dotrino/vault (only you can read it).
 

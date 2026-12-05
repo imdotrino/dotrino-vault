@@ -525,6 +525,15 @@ export function openProfiles (root = dataDir(), { autoLockMs = AUTO_LOCK_MS, onA
     async migrate (mintKey) {
       if (data.profiles.length) return null
       const legacy = fs.existsSync(path.join(root, 'identity.json'))
+      // UNA INSTALACIÓN NUEVA NACE SIN CUENTAS (dueño, 2026-12-05). Antes se creaba aquí
+      // un «Perfil 1» vacío, y quien instalaba para UNIRSE a su cuenta se encontraba una
+      // cuenta que no había pedido —y activa, así que lo que emparejaba entraba ahí—. La
+      // cuenta la crea o la trae el dueño desde la primera pantalla (crear / unirse).
+      //
+      // La excepción es la que no tiene a nadie delante: un contenedor o una Lambda
+      // levantados con su proveedor de clave en el entorno (`DOTRINO_KMS_KEY_ID`…). Para
+      // eso existen esas variables, y ahí la cuenta tiene que estar sin entrar a crearla.
+      if (!legacy && !configFromEnv()) return null
       // EL PROVEEDOR DEL ENTORNO, y SOLO en una instalación nueva. Es lo que hace que un
       // contenedor levantado con `DOTRINO_KMS_KEY_ID` tenga su primer perfil ya con la
       // clave en el KMS, sin entrar a configurar nada.

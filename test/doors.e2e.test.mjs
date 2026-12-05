@@ -37,7 +37,7 @@ const arrancar = (root) => startVaultManager({ root, proxyUrl, log: () => {}, au
 test('quitar la contraseña y reiniciar: la maestra sigue abriendo', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-puertas-e2e-'))
   let mgr = await arrancar(root)
-  const id = mgr.currentId()
+  const { id } = await mgr.add('Perfil 1') // una instalación nueva nace sin cuentas
   await mgr.addDoor(id, { kind: 'password', password: PWD })
   await mgr.lock(id)
   await mgr.unlock(id, PWD)
@@ -55,7 +55,7 @@ test('quitar la contraseña y reiniciar: la maestra sigue abriendo', async () =>
 test('un perfil que nace con su llave: cerrado tras reiniciar, y la llave abre la maestra', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-puertas-e2e-'))
   let mgr = await arrancar(root)
-  const id = mgr.currentId()
+  const { id } = await mgr.add('Perfil 1') // una instalación nueva nace sin cuentas
   const secret = crypto.randomBytes(32)
   const door = await mgr.addDoor(id, { kind: 'fido2', credId: crypto.randomBytes(16).toString('base64'), hsalt: crypto.randomBytes(32).toString('base64'), secret, label: 'YubiKey' })
   mgr.close()
@@ -85,10 +85,10 @@ test('un perfil que el fallo viejo dejó con la maestra sellada se recupera poni
   const { installNodeGlobals } = await import('../src/node-globals.js')
   const { Identity } = await import('@dotrino/identity/node')
   installNodeGlobals(root)
-  const { id } = await openProfiles(root, { autoLockMs: 0 }).migrate(async (dir) => {
+  const { id } = await openProfiles(root, { autoLockMs: 0 }).add('Perfil 1', { mintKey: async (dir) => {
     const i = await Identity.connect({ dir, atRest: atRestFor(dir) })
     try { if (!i.me?.publickey) await i.setMyNickname(''); return i.me?.publickey || null } finally { i.destroy() }
-  })
+  } })
   let mgr
   const salt = crypto.randomBytes(16).toString('base64')
   const kdfSalt = crypto.randomBytes(32).toString('base64')
@@ -131,7 +131,7 @@ test('todo perfil nace con llave: contraseña vacía, y la maestra sellada con e
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-puertas-e2e-'))
   const file = path.join(root, 'profiles.json')
   let mgr = await arrancar(root)
-  const id = mgr.currentId()
+  const { id } = await mgr.add('Perfil 1') // una instalación nueva nace sin cuentas
   try {
     assert.equal(mgr.profiles.hasKey(id), true, 'nace con su llave')
     assert.equal(mgr.profiles.isProtected(id), false, 'y sin contraseña: abre sola')
@@ -162,10 +162,10 @@ test('un perfil de antes, sin llave, la recibe al arrancar y su maestra pasa a e
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-puertas-e2e-'))
   installNodeGlobals(root)
   // Como nacían antes de 0.178: sin puertas y con la maestra bajo la llave de la máquina.
-  const { id } = await openProfiles(root, { autoLockMs: 0 }).migrate(async (dir) => {
+  const { id } = await openProfiles(root, { autoLockMs: 0 }).add('Perfil 1', { mintKey: async (dir) => {
     const i = await Identity.connect({ dir, atRest: atRestFor(dir) })
     try { if (!i.me?.publickey) await i.setMyNickname(''); return i.me?.publickey || null } finally { i.destroy() }
-  })
+  } })
   assert.equal(openProfiles(root).hasKey(id), false)
 
   let mgr = await arrancar(root)

@@ -43,16 +43,36 @@ test('migra un dir mono-perfil al primer perfil, llevándose sus datos', async (
   assert.equal(p.list()[0].current, true)
 })
 
-test('un dir nuevo arranca con un perfil vacío, sin migrar nada', async () => {
+test('un dir nuevo arranca SIN cuentas: la crea o la trae el dueño', async () => {
   const p = openProfiles(tmp())
   const res = await p.migrate(llave)
-  assert.equal(res.migrated, false)
-  assert.equal(p.list().length, 1)
+  assert.equal(res, null)
+  assert.equal(p.list().length, 0)
+  assert.equal(p.current(), null)
+  // y la primera que se crea queda activa
+  const a = await p.add('Mía', { mintKey: llave })
+  assert.equal(p.current(), a.id)
+})
+
+test('un dir nuevo con el proveedor de clave en el entorno (contenedor, Lambda) sí nace con su cuenta', async () => {
+  const before = process.env.DOTRINO_KEK_CMD
+  // un proveedor de mentira que cumple el contrato (base64 ⇄ base64): devuelve lo mismo
+  const cmd = path.join(tmp(), 'kek.sh')
+  fs.writeFileSync(cmd, '#!/bin/sh\ncat\n', { mode: 0o755 })
+  process.env.DOTRINO_KEK_CMD = cmd
+  try {
+    const p = openProfiles(tmp())
+    const res = await p.migrate(llave)
+    assert.equal(res.migrated, false)
+    assert.equal(p.list().length, 1)
+  } finally {
+    if (before === undefined) delete process.env.DOTRINO_KEK_CMD; else process.env.DOTRINO_KEK_CMD = before
+  }
 })
 
 test('cada perfil tiene su propio dir y el activo se elige', async () => {
   const p = openProfiles(tmp())
-  await p.migrate(llave)
+  await p.add('Perfil 1', { mintKey: llave })
   const a = await p.add('Trabajo', { mintKey: llave })
   const b = await p.add('Personal', { mintKey: llave })
   assert.notEqual(p.dirOf(a.id), p.dirOf(b.id))
@@ -64,7 +84,7 @@ test('cada perfil tiene su propio dir y el activo se elige', async () => {
 
 test('resolve acepta id o nombre, y rechaza el ambiguo en vez de adivinar', async () => {
   const p = openProfiles(tmp())
-  await p.migrate(llave)
+  await p.add('Perfil 1', { mintKey: llave })
   const a = await p.add('Trabajo', { mintKey: llave })
   assert.equal(p.resolve('Trabajo'), a.id)
   assert.equal(p.resolve('trabajo'), a.id, 'sin distinguir mayúsculas')
@@ -76,14 +96,14 @@ test('resolve acepta id o nombre, y rechaza el ambiguo en vez de adivinar', asyn
 
 test('sin contraseña, el perfil nunca está bloqueado', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   assert.equal(p.isProtected(id), false)
   assert.equal(p.isLocked(id), false)
 })
 
 test('la contraseña bloquea, y la correcta desbloquea', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   assert.equal(p.isProtected(id), true)
   assert.equal(p.isLocked(id), false, 'ponerla deja el perfil abierto en esta sesión')
@@ -99,7 +119,7 @@ test('la contraseña bloquea, y la correcta desbloquea', async () => {
 test('el candado se relee del disco: un daemon nuevo arranca bloqueado', async () => {
   const root = tmp()
   const p = openProfiles(root)
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
 
   const reopened = openProfiles(root) // = reiniciar el servicio
@@ -112,7 +132,7 @@ test('el candado se relee del disco: un daemon nuevo arranca bloqueado', async (
 test('la contraseña no se guarda: solo una puerta, un sobre de la llave del perfil', async () => {
   const root = tmp()
   const p = openProfiles(root)
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   const raw = fs.readFileSync(path.join(root, 'profiles.json'), 'utf8')
   assert.ok(!raw.includes('frase-de-prueba-larga'), 'la contraseña en claro nunca toca el disco')
@@ -130,7 +150,7 @@ test('la contraseña no se guarda: solo una puerta, un sobre de la llave del per
 
 test('con el profile locked no se puede editar ni quitar la contraseña', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.add('Otro', { mintKey: llave }) // que borrar no choque antes con «no se puede borrar el único perfil»
   await p.setPassword(id, 'frase-de-prueba-larga')
   p.lock(id)
@@ -143,7 +163,7 @@ test('con el profile locked no se puede editar ni quitar la contraseña', async 
 
 test('la contraseña es por perfil: bloquear uno no toca al otro', async () => {
   const p = openProfiles(tmp())
-  const { id: a } = await p.migrate(llave)
+  const { id: a } = await p.add('Perfil 1', { mintKey: llave })
   const b = await p.add('Personal', { mintKey: llave }).id
   await p.setPassword(a, 'frase-de-prueba-larga')
   p.lock(a)
@@ -154,7 +174,7 @@ test('la contraseña es por perfil: bloquear uno no toca al otro', async () => {
 
 test('borrar un perfil elimina su dir, y el último no se puede borrar', async () => {
   const p = openProfiles(tmp())
-  await p.migrate(llave)
+  await p.add('Perfil 1', { mintKey: llave })
   const b = await p.add('Personal', { mintKey: llave })
   const bdir = p.dirOf(b.id)
   fs.writeFileSync(path.join(bdir, 'identity.json'), '{}')
@@ -166,7 +186,7 @@ test('borrar un perfil elimina su dir, y el último no se puede borrar', async (
 
 test('borrar el perfil activo pasa el activo a otro', async () => {
   const p = openProfiles(tmp())
-  const { id: a } = await p.migrate(llave)
+  const { id: a } = await p.add('Perfil 1', { mintKey: llave })
   const b = await p.add('Personal', { mintKey: llave })
   p.setCurrent(b.id)
   p.remove(b.id)
@@ -175,7 +195,7 @@ test('borrar el perfil activo pasa el activo a otro', async () => {
 
 test('tras 5 fallos, el freno de fuerza bruta hace esperar', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   p.lock(id)
   for (let i = 0; i < 5; i++) await assert.rejects(() => p.unlock(id, 'mala'), /wrong password/)
@@ -184,7 +204,7 @@ test('tras 5 fallos, el freno de fuerza bruta hace esperar', async () => {
 
 test('la contraseña exige un mínimo', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await assert.rejects(() => p.setPassword(id, '123'), /at least 12/)
   // Y cuatro dígitos tampoco, que es de donde se viene: eran 10.000 combinaciones
   // protegiendo TODO el sellado.
@@ -199,7 +219,7 @@ test('el freno OLVIDA los fallos viejos: un despiste de ayer no deja la bóveda 
   // para su dueño.
   const root = tmp()
   const p = openProfiles(root)
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   p.lock(id)
 
@@ -221,7 +241,7 @@ test('el freno OLVIDA los fallos viejos: un despiste de ayer no deja la bóveda 
 
 test('el freno SIGUE frenando una ráfaga: fallos seguidos hacen esperar', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   p.lock(id)
   for (let i = 0; i < 5; i++) await assert.rejects(() => p.unlock(id, 'mala'), /wrong password/)
@@ -236,7 +256,7 @@ for (const v of [1, 2]) {
     // en puerta, que es el único momento en que se tiene la contraseña en la mano.
     const root = tmp()
     const p = openProfiles(root)
-    const { id } = await p.migrate(llave)
+    const { id } = await p.add('Perfil 1', { mintKey: llave })
     const PWD = 'corta'   // las de antes podían ser cortas: migrar no puede exigir el mínimo nuevo
     const file = path.join(root, 'profiles.json')
     const reg = readJson(file, null, atRestFor(root))
@@ -295,7 +315,7 @@ test('el candado se cierra SOLO a los 5 min sin usarse', async () => {
   // semanas. Teclear la contraseña el lunes dejaba la consola abierta el jueves.
   const cerradas = []
   const p = openProfiles(tmp(), { autoLockMs: 600, onAutoLock: (id) => cerradas.push(id) })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   await p.unlock(id, 'frase-de-prueba-larga')
   assert.equal(p.isLocked(id), false)
@@ -319,7 +339,7 @@ test('el plazo se cuenta desde el ÚLTIMO USO, no desde que se abrió', async ()
   // consola (`touch`) estira el plazo. Lo que un aparato pida por el proxy NO pasa por
   // ahí, y por eso no lo alarga: el candado es de la consola.
   const p = openProfiles(tmp(), { autoLockMs: 600 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   await p.unlock(id, 'frase-de-prueba-larga')
 
@@ -336,7 +356,7 @@ test('el plazo se cuenta desde el ÚLTIMO USO, no desde que se abrió', async ()
 
 test('sin contraseña no hay nada que cerrar: el plazo no bloquea el perfil', async () => {
   const p = openProfiles(tmp(), { autoLockMs: 30 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.unlock(id, '')
   await sleep(60)
   assert.equal(p.isLocked(id), false)
@@ -345,7 +365,7 @@ test('sin contraseña no hay nada que cerrar: el plazo no bloquea el perfil', as
 
 test('la consola puede enseñar hasta cuándo sigue abierta', async () => {
   const p = openProfiles(tmp(), { autoLockMs: 5000 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   const antes = Date.now()
   await p.unlock(id, 'frase-de-prueba-larga')
@@ -356,7 +376,7 @@ test('la consola puede enseñar hasta cuándo sigue abierta', async () => {
 
 test('con autoLockMs 0 no se cierra solo (para pruebas y arranques largos)', async () => {
   const p = openProfiles(tmp(), { autoLockMs: 0 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   await p.unlock(id, 'frase-de-prueba-larga')
   await sleep(30)
@@ -375,7 +395,7 @@ test('con autoLockMs 0 no se cierra solo (para pruebas y arranques largos)', asy
  */
 test('mientras está abierto se puede envolver sin volver a pedir la frase', async () => {
   const p = openProfiles(tmp())
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
 
   p.lock(id)
@@ -402,7 +422,7 @@ test('mientras está abierto se puede envolver sin volver a pedir la frase', asy
  */
 test('el auto-candado también se lleva la llave', async () => {
   const p = openProfiles(tmp(), { autoLockMs: 300 })
-  const { id } = await p.migrate(llave)
+  const { id } = await p.add('Perfil 1', { mintKey: llave })
   await p.setPassword(id, 'frase-de-prueba-larga')
   await p.unlock(id, 'frase-de-prueba-larga')
   const k = p.openKey(id)
