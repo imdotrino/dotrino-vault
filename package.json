@@ -57,5 +57,10 @@
   },
   "optionalDependencies": {
     "@dotrino/webrtc": "0.1.1"
+  },
+  "dotrino": {
+    "site": "vault",
+    "dist": "web/dist",
+    "build": "cd web && npm install && npm run build"
   }
 }
