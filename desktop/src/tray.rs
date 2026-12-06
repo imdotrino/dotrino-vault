@@ -15,6 +15,17 @@ use std::path::PathBuf;
 /// El código que el daemon entiende como «aquí no hay bandeja».
 pub const NO_TRAY_EXIT: i32 = 3;
 
+/// La marca que el daemon busca en este binario ANTES de lanzarlo con `--tray` (ver
+/// `TRAY_MARKER` en `src/tray.js`). Una ventana anterior a la 0.199.0 no entiende `--tray` y,
+/// lanzada así, abre la interfaz entera; sin esta marca el daemon no la lanza. Si cambia lo que
+/// el daemon espera de `--tray`, se sube el número aquí y allí a la vez.
+pub static TRAY_MARKER: &[u8] = b"dotrino-vault-desktop:tray:v1";
+
+/// Que el enlazador no quite la marca: se lee desde `run()`, que es código vivo.
+fn keep_marker() {
+    std::hint::black_box(TRAY_MARKER);
+}
+
 fn open_label() -> &'static str {
     if super::es() { "Abrir Dotrino Vault" } else { "Open Dotrino Vault" }
 }
@@ -139,6 +150,7 @@ fn write_theme_icon() -> String {
 
 #[cfg(target_os = "linux")]
 pub fn run() -> i32 {
+    keep_marker();
     use ksni::TrayMethods;
     use tokio::io::AsyncReadExt;
     let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return 1 };
@@ -165,6 +177,7 @@ pub fn run() -> i32 {
 
 #[cfg(windows)]
 pub fn run() -> i32 {
+    keep_marker();
     use std::io::Read;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -227,5 +240,6 @@ pub fn run() -> i32 {
 
 #[cfg(not(any(target_os = "linux", windows)))]
 pub fn run() -> i32 {
+    keep_marker();
     NO_TRAY_EXIT
 }
