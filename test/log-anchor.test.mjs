@@ -51,12 +51,16 @@ test('el aviso del ancla guarda solo la última', () => {
     exists: (f) => mem.has(f), read: (f) => mem.get(f), write: (f, t) => mem.set(f, t)
   }
   const n = openNotices({ disk })
-  n.add('log-anchor', { logSeq: 1, head: HEAD_A, tsa: { signature: 's' } })
-  n.add('log-anchor', { logSeq: 2, head: HEAD_B, tsa: { signature: 's' } })
+  n.add('log-anchor', { vault: 'AAAA-BBBB', logSeq: 1, head: HEAD_A, tsa: { signature: 's' } })
+  n.add('log-anchor', { vault: 'AAAA-BBBB', logSeq: 2, head: HEAD_B, tsa: { signature: 's' } })
   const anchors = n.list().filter((x) => x.ev === 'log-anchor')
   assert.equal(anchors.length, 1)
   assert.equal(anchors[0].logSeq, 2)
-  assert.throws(() => n.add('log-anchor', { logSeq: 3, head: HEAD_A }), (e) => e.code === 'bad-notice', 'sin recibo del signer no entra')
+  assert.equal(anchors[0].vault, 'AAAA-BBBB', 'el ancla dice de qué bóveda es la bitácora')
+  assert.throws(() => n.add('log-anchor', { vault: 'AAAA-BBBB', logSeq: 3, head: HEAD_A }), (e) => e.code === 'bad-notice', 'sin recibo del signer no entra')
+  // Sin decir de qué bóveda es, el aprobador la compararía con la de una hermana (otro contador)
+  // y avisaría de un corte que no existe.
+  assert.throws(() => n.add('log-anchor', { logSeq: 3, head: HEAD_A, tsa: { signature: 's' } }), (e) => e.code === 'bad-notice', 'sin la bóveda no entra')
 })
 
 test('anclar no escribe en la bitácora (cambiaría la cabeza que ancla)', () => {

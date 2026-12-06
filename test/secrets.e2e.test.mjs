@@ -359,6 +359,32 @@ test('con la bóveda CERRADA el aviso sale igual: no lo firma la maestra', async
   } finally { vault.identity.signData = firmar; w.stop() }
 })
 
+test('si el proxio le corta el socket, el oyente vuelve, se identifica y recibe el aviso', async () => {
+  // Escuchaba `'disconnected'`, que proxy-client no emite (emite `'disconnect'`). El pilar
+  // reconectaba solo pero SIN identificarse, así que los avisos a su llave se quedaban en la
+  // cola del proxio para siempre: un servicio sordo tras la primera caída de red.
+  const { watchSecretsChanges } = await import('../lib/src/service.js')
+  const antes = new Set(proxy.wss.clients)
+  const notices = []
+  const w = await watchSecretsChanges({
+    dir: svcDir, ns: 'proxy', graceMs: 0, minIntervalMs: 0, jitterMs: 0,
+    onChange: (i) => notices.push(i)
+  })
+  try {
+    const suyos = [...proxy.wss.clients].filter((c) => !antes.has(c))
+    assert.equal(suyos.length, 1, 'el oyente abre UN socket con el proxio')
+    suyos[0].terminate()
+    // Se da por vuelto cuando hay un socket nuevo y el que se cortó no revivió en paralelo.
+    await waitFor(() => [...proxy.wss.clients].some((c) => !antes.has(c) && c !== suyos[0]), 'el socket nuevo del oyente', 20000)
+    await new Promise((r) => setTimeout(r, 4000))
+    notices.length = 0
+    await vault.setSecret('proxy', 'TRAS_CORTE', 'si')
+    await waitFor(() => notices.length > 0, 'el aviso después del corte')
+    assert.equal(notices[0].ns, 'proxy')
+    assert.equal([...proxy.wss.clients].filter((c) => !antes.has(c)).length, 1, 'después del corte sigue habiendo UN socket, no dos')
+  } finally { w.stop() }
+})
+
 test('el aviso de otro namespace no le llega a este agente', async () => {
   const { watchSecretsChanges } = await import('../lib/src/service.js')
   const notices = []
@@ -926,8 +952,10 @@ test('el servicio descifra AL VUELO: el valor no toca el disco en ningun momento
 
   // Y otra vez, y mirando cambios: los caminos por los que entraria una cache.
   assert.equal((await fetchSecrets({ dir: svc })).SECRETO, VALOR)
-  const stop = await watchSecretsChanges({ dir: svc, onChange: () => {}, onError: () => {} }).catch(() => null)
-  try { await new Promise((r) => setTimeout(r, 150)) } finally { try { await stop?.() } catch (_) {} }
+  // Devuelve `{ stop, reconcile }`: se llamaba a `stop?.()` como si fuera una función, el TypeError se
+  // tragaba en el catch y el oyente seguía vivo (reconectando para siempre al apagar el proxio).
+  const w = await watchSecretsChanges({ dir: svc, onChange: () => {}, onError: () => {} })
+  try { await new Promise((r) => setTimeout(r, 150)) } finally { w.stop() }
 
   // TODO el arbol del servicio, byte a byte: ni en claro ni en base64.
   const enB64 = Buffer.from(VALOR, 'utf8').toString('base64')
@@ -1137,7 +1165,7 @@ test('un servicio le entrega la llave A LA BÓVEDA y ella se la reparte al que e
   // tenga que borrar nada: la consola no puede seguir diciendo que «no leen sus variables».
   assert.ok(!(await vault.secretDebts())[`ns:${ns}`], 'y la deuda desaparece al repartirse la llave')
 
-  watcher?.close?.()
+  watcher.stop()   // era `watcher?.close?.()`, que no existe: el oyente se quedaba vivo
 })
 
 test('sin nadie encendido que la reparta, la deuda se queda A LA VISTA', async () => {
