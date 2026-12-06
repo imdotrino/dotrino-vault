@@ -180,6 +180,12 @@ Busca la bóveda al lado de su ejecutable (así la ponen los instaladores), lueg
 `PATH` (`dotrino-vaultd`, o el `dotrino-vault` de npm). Para desarrollo:
 `DOTRINO_VAULT_BRIDGE="node bin/dotrino-vault.js" cargo run` en `desktop/`.
 
+**El icono en la bandeja** (Windows y Linux): mientras la bóveda corre, se ve su escudo junto al
+reloj; un clic abre la ventana. Lo lanza el propio daemon (`dotrino-vault-desktop --tray`, ver
+`src/tray.js`) solo si hay sesión gráfica, y se quita solo cuando la bóveda se para. En Linux va
+por StatusNotifierItem (KDE, XFCE, Ubuntu; en GNOME sin la extensión AppIndicator no hay
+bandeja). En macOS todavía no.
+
 **Windows — instalador:** `dotrino-vault-X.Y.Z-windows-x64-setup.exe` desde
 [Releases](https://github.com/imdotrino/dotrino-vault/releases/latest). Se instala para
 tu usuario, sin administrador, en `%LOCALAPPDATA%\Programs\Dotrino Vault`, con su entrada

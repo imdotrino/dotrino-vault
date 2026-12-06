@@ -28,6 +28,7 @@ import { watchBinary } from './selfupdate.js'
 import { latestRelease, isNewer, CHECK_EVERY_MS, installKind, installRelease } from './update.js'
 import { VERSION } from './version.js'
 import { readSettings } from './settings.js'
+import { startTray } from './tray.js'
 import { approversOfAll, firstYes, readAsked, writeAsked, clearAsked, shouldAsk, resultOfNo, readRootTold, writeRootTold, shouldTellRoot } from './updateApproval.js'
 import { UPDATE_TTL_MS } from '../lib/src/core/approvals.js'
 import crypto from 'node:crypto'
@@ -1132,6 +1133,10 @@ export async function runDaemon () {
     exit: () => shutdown('new binary installed')
   })
   if (watchdog) console.log('[vault] watching for updates: a new binary restarts the service on its own')
+
+  // El icono en la bandeja mientras la bóveda corre (Windows y Linux, con sesión gráfica).
+  // Al irse el daemon se cierra la tubería y el icono se va solo: no hace falta pararlo.
+  startTray({ log: console.log })
 
   /**
    * ¿SALIÓ UNA VERSIÓN NUEVA? Una lectura al día, y nada más.

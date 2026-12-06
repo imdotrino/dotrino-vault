@@ -1,6 +1,6 @@
 [package]
 name = "dotrino-vault-desktop"
-version = "0.198.1"
+version = "0.199.0"
 edition = "2024"
 description = "Dotrino Vault: the control window of your vault (Linux, macOS, Windows). Same screens as the terminal one."
 license = "MIT"
@@ -13,11 +13,19 @@ open = "5"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-tokio = { version = "1", features = ["process", "io-util", "sync", "rt"] }
+tokio = { version = "1", features = ["process", "io-util", "io-std", "sync", "rt"] }
+# El icono de la bandeja (`--tray`): se pinta del mismo PNG de la ventana.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
-# Windows: el idioma de la interfaz (no hay LANG) y volver a abrirse tras actualizar.
+# Linux: el icono de la bandeja por D-Bus (StatusNotifierItem), sin GTK.
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = "0.3"
+
+# Windows: el idioma de la interfaz (no hay LANG), volver a abrirse tras actualizar y el icono
+# de la bandeja (`--tray`).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Recovery"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Recovery", "Win32_UI_WindowsAndMessaging"] }
+tray-icon = { version = "0.28", default-features = false }
 
 # La elige el destino en `build.rs` (las dependencias de build se eligen por la máquina que
 # compila, y el .exe se compila también desde Linux).

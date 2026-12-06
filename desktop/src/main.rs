@@ -18,6 +18,8 @@
 
 use std::path::PathBuf;
 
+mod tray;
+
 use iced::keyboard::{self, Key, key::Named};
 use iced::widget::{
     button, column, container, mouse_area, opaque, qr_code, rich_text, row, scrollable, space, span, stack, svg,
@@ -46,6 +48,10 @@ fn main() -> iced::Result {
     if std::env::args().any(|a| a == "--start-daemon") {
         start_daemon_detached();
         return Ok(());
+    }
+    // Lanzado por la bóveda: el icono de la bandeja, mientras ella corra (ver `tray.rs`).
+    if std::env::args().any(|a| a == "--tray") {
+        std::process::exit(tray::run());
     }
     // Windows: al actualizarse, el instalador cierra esta ventana (usa los mismos archivos) y,
     // por estar registrada, la vuelve a abrir cuando termina.
