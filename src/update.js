@@ -16,6 +16,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { latestVersion, isNewer, CHECK_EVERY_MS } from '@dotrino/update'
 import { pickAsset, download, verifyArtifact as verify, fetchVerified } from '@dotrino/update/fetch'
 import { VERSION } from './version.js'
+import { findGui } from './tray.js'
 import { ipcWrite } from './ipc.js'
 
 export const REPO = 'imdotrino/dotrino-vault'
@@ -96,7 +97,7 @@ export function isUserInstall (execPath = process.execPath, home = os.homedir())
  *
  * @returns {Promise<{ok:true, version:string} | {ok:false, code?:string, reason:string, file?:string}>}
  */
-export async function installUserRelease (release, { binDir = userBinDir(), log = () => {}, fetchVerifiedImpl = fetchVerified } = {}) {
+export async function installUserRelease (release, { binDir = userBinDir(), log = () => {}, fetchVerifiedImpl = fetchVerified, withWindow = false, onlyWindow = false } = {}) {
   const pick = pickAsset(release.assets, [{ kind: 'tar', re: /-linux-x64\.tar\.gz$/ }])
   if (!pick.ok) return pick
   // SE TRABAJA EN DISCO, al lado de los binarios, y no en /tmp: en un VPS /tmp es un tmpfs
@@ -107,13 +108,13 @@ export async function installUserRelease (release, { binDir = userBinDir(), log 
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true, mode: 0o700 })
   try {
-    return await installFrom(work, pick, release, { binDir, log, fetchVerifiedImpl })
+    return await installFrom(work, pick, release, { binDir, log, fetchVerifiedImpl, withWindow, onlyWindow })
   } finally {
     try { fs.rmSync(work, { recursive: true, force: true }) } catch (_) {}
   }
 }
 
-async function installFrom (work, pick, release, { binDir, log, fetchVerifiedImpl }) {
+async function installFrom (work, pick, release, { binDir, log, fetchVerifiedImpl, withWindow = false, onlyWindow = false }) {
   const got = await fetchVerifiedImpl(pick.asset, { repo: REPO, product: 'dotrino-vault', version: VERSION, dir: work })
   if (!got.ok) return got
   log(`[vault] update: ${pick.asset.name} verified against its attestation`)
@@ -124,10 +125,13 @@ async function installFrom (work, pick, release, { binDir, log, fetchVerifiedImp
   const src = fs.readdirSync(work).map((d) => path.join(work, d)).find((d) => fs.existsSync(path.join(d, 'dotrino-vaultd')))
   if (!src) return { ok: false, code: 'BAD_TARBALL', reason: 'the tarball has no dotrino-vaultd inside' }
   fs.mkdirSync(binDir, { recursive: true })
-  // LA VENTANA se pone al día con la bóveda, pero solo donde ya estaba: una bóveda de
-  // servidor no tiene por qué recibir un programa de escritorio que nadie instaló.
-  const names = ['dotrino-vault', 'dotrino-vaultd']
-  if (fs.existsSync(path.join(binDir, 'dotrino-vault-desktop')) && fs.existsSync(path.join(src, 'dotrino-vault-desktop'))) names.unshift('dotrino-vault-desktop')
+  // LA VENTANA se pone al día con la bóveda donde ya estaba, o donde se pide (`withWindow`: la
+  // máquina tiene una ventana en el PATH, la del .deb, que el actualizador no puede tocar).
+  // Una bóveda de servidor no tiene por qué recibir un programa de escritorio que nadie instaló.
+  const hasWindow = fs.existsSync(path.join(src, 'dotrino-vault-desktop'))
+  if (onlyWindow && !hasWindow) return { ok: false, code: 'BAD_TARBALL', reason: 'the tarball has no dotrino-vault-desktop inside' }
+  const names = onlyWindow ? [] : ['dotrino-vault', 'dotrino-vaultd']
+  if (hasWindow && (onlyWindow || withWindow || fs.existsSync(path.join(binDir, 'dotrino-vault-desktop')))) names.unshift('dotrino-vault-desktop')
   // El CLI primero y el daemon al final: cambiar el daemon es lo que dispara el reinicio.
   for (const name of names) {
     const tmp = path.join(binDir, `.${name}.new`)
@@ -194,7 +198,7 @@ function updateWorkDir (platform = process.platform) {
  */
 export async function installRelease (release, { log = () => {}, kind = installKind(), fetchVerifiedImpl = fetchVerified, run = spawnDetached, execPath = process.execPath, pid = null } = {}) {
   if (kind === 'user') {
-    const r = await installUserRelease(release, { log, fetchVerifiedImpl })
+    const r = await installUserRelease(release, { log, fetchVerifiedImpl, withWindow: !!findGui() })
     return r.ok ? { ...r, then: 'watch' } : r
   }
   if (kind === 'inno') return installWindows(release, { log, fetchVerifiedImpl, run })

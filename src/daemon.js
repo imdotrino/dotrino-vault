@@ -25,10 +25,10 @@ import { parseInvite } from '../lib/src/invite.js'
 import { scopeToCaps, scopeToCn } from '../lib/src/enroll.js'
 import { capScope } from '@dotrino/identity/acta'
 import { watchBinary } from './selfupdate.js'
-import { latestRelease, isNewer, CHECK_EVERY_MS, installKind, installRelease } from './update.js'
+import { latestRelease, isNewer, CHECK_EVERY_MS, installKind, installRelease, installUserRelease, userBinDir } from './update.js'
 import { VERSION } from './version.js'
 import { readSettings } from './settings.js'
-import { startTray } from './tray.js'
+import { startTray, findGui, guiSupportsTray } from './tray.js'
 import { approversOfAll, firstYes, readAsked, writeAsked, clearAsked, shouldAsk, resultOfNo, readRootTold, writeRootTold, shouldTellRoot } from './updateApproval.js'
 import { UPDATE_TTL_MS } from '../lib/src/core/approvals.js'
 import crypto from 'node:crypto'
@@ -1136,7 +1136,7 @@ export async function runDaemon () {
 
   // El icono en la bandeja mientras la bóveda corre (Windows y Linux, con sesión gráfica).
   // Al irse el daemon se cierra la tubería y el icono se va solo: no hace falta pararlo.
-  startTray({ log: console.log })
+  if (!startTray({ log: console.log })) ensureTrayWindow().catch((e) => console.log('[vault] tray icon: could not install the window next to the vault: %s', e.message))
 
   /**
    * ¿SALIÓ UNA VERSIÓN NUEVA? Una lectura al día, y nada más.
@@ -1391,3 +1391,25 @@ export async function runDaemon () {
   console.log('[vault] servicio listo.')
   return mgr
 }
+
+/**
+ * LA VENTANA AL LADO DE LA BÓVEDA, sola. En un Linux con el .deb viejo la ventana que se encuentra
+ * es la de /usr/bin, que el actualizador no toca y que no entiende `--tray` (abría la interfaz
+ * entera cada 30 s: PC de Seyacat, 2026-12-05). Con una instalación de usuario se baja la ventana
+ * del release (verificada, como cualquier actualización) y se pone al lado; desde ahí la pone al
+ * día cada actualización. Cada paso se dice.
+ */
+async function ensureTrayWindow () {
+  if (process.platform !== 'linux' || installKind() !== 'user') return
+  const gui = findGui()
+  if (!gui || path.dirname(gui) === userBinDir()) return
+  if (guiSupportsTray(gui)) return
+  const rel = await latestRelease()
+  if (!rel?.ok) { console.log('[vault] tray icon: could not read the release to get the window: %s', rel?.reason || 'no reason given'); return }
+  console.log('[vault] tray icon: %s is too old; installing the window of %s next to the vault', gui, rel.version)
+  const r = await installUserRelease(rel, { log: console.log, onlyWindow: true })
+  if (!r.ok) { console.log('[vault] tray icon: could not install the window (%s): %s', r.code || 'error', r.reason); return }
+  console.log('[vault] tray icon: window %s installed next to the vault', rel.version)
+  startTray({ log: console.log })
+}
+

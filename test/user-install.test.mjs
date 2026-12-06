@@ -140,3 +140,20 @@ test('la ventana se actualiza con la bóveda, pero solo donde ya estaba instalad
   assert.equal(fs.existsSync(path.join(sinVentana, 'dotrino-vault-desktop')), false, 'un servidor no recibe un programa de escritorio')
   assert.equal(fs.readFileSync(path.join(conVentana, 'dotrino-vault-desktop'), 'utf8'), 'nuevo ventana')
 })
+
+test('withWindow: la ventana entra al lado aunque no estuviera (la máquina tenía la del .deb en el PATH)', async () => {
+  const binDir = binDirNuevo()
+  const res = await installUserRelease(release('9.9.9'), { binDir, withWindow: true, fetchVerifiedImpl: async () => ({ ok: true, file: tarball('9.9.9', 'nuevo') }) })
+  assert.equal(res.ok, true)
+  assert.equal(fs.readFileSync(path.join(binDir, 'dotrino-vault-desktop'), 'utf8'), 'nuevo ventana')
+})
+
+test('onlyWindow: pone solo la ventana y no toca la bóveda ni el CLI (no dispara un reinicio)', async () => {
+  const binDir = binDirNuevo()
+  fs.writeFileSync(path.join(binDir, 'dotrino-vaultd'), 'daemon que corre')
+  const res = await installUserRelease(release('9.9.9'), { binDir, onlyWindow: true, fetchVerifiedImpl: async () => ({ ok: true, file: tarball('9.9.9', 'nuevo') }) })
+  assert.equal(res.ok, true)
+  assert.equal(fs.readFileSync(path.join(binDir, 'dotrino-vault-desktop'), 'utf8'), 'nuevo ventana')
+  assert.equal(fs.readFileSync(path.join(binDir, 'dotrino-vaultd'), 'utf8'), 'daemon que corre')
+  assert.equal(fs.existsSync(path.join(binDir, 'dotrino-vault')), false)
+})
