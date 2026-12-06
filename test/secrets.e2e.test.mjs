@@ -2080,3 +2080,33 @@ test('desatendido: se lleva las claves sin pedir, el aprobador recibe «delivere
     assert.equal(sent.filter((s) => s.msg?.body?.ev === 'delivered').length, 1, 'una vez por aparato, cajón y hora')
   } finally { vault.client.sendByPubkey = orig }
 })
+
+// EL CAJÓN `transport` (dueño, 2026-12-06): se envuelve a los aparatos con el permiso
+// `transport`, que lo piden por el mismo camino que un servicio pide el suyo. Sin el permiso,
+// ni se le sirve ni tiene envoltura.
+test('transport: el cajón se le sirve al aparato con el permiso, y a nadie más', async () => {
+  const { enrollWithVault, fetchSecrets } = await import('../lib/src/service.js')
+  const alta = async (label) => {
+    const { qr } = await vault.startPairing({ scope: ['vault:sign'], label, ttlMs: 60000 })
+    let permiso = null
+    const link = await enrollWithVault({ qr, label, expectedScope: 'vault:sign', onCode: ({ code }) => { permiso = aprobarYPermitir(code) } })
+    await permiso
+    return link
+  }
+  const con = await alta('telefono con transporte')
+  const sin = await alta('telefono sin transporte')
+  const m = (await vault.identity.profileActa()).acta.members.find((x) => x.pub === con.device.publickey)
+  await vault.setCaps(con.device.publickey, [...new Set([...m.caps, 'transport'])])
+
+  await vault.setSecret('transport', 'TURN_PROVIDER', 'coturn')
+  await vault.setSecret('transport', 'TURN_URLS', 'turn:t.example.com:3478')
+  await vault.setSecret('transport', 'TURN_SECRET', 's3cret')
+
+  const pide = (link) => fetchSecrets({ ns: 'transport', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc })
+  assert.deepEqual(await pide(con), { TURN_PROVIDER: 'coturn', TURN_URLS: 'turn:t.example.com:3478', TURN_SECRET: 's3cret' })
+  await assert.rejects(pide(sin), /unauthorized/)
+
+  // Quitarle el permiso le corta el cajón.
+  await vault.setCaps(con.device.publickey, m.caps)
+  await assert.rejects(pide(con), /unauthorized/)
+})

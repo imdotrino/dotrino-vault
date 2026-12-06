@@ -18,7 +18,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CAPS, sealKeyAt, memberCanReadSecrets } from '@dotrino/identity/acta'
+import { CAPS, sealKeyAt, memberCanReadSecrets, capScope } from '@dotrino/identity/acta'
 
 /** Un acta mínima con las dos zonas pobladas por llaves distintas. */
 const acta = {
@@ -75,9 +75,15 @@ test('ninguna capacidad de miembro concede firmar el TRANSPORTE', () => {
   // 2026-09-02; `passkeys` estuvo de identity 0.100.0 a 0.118.0, fusionado en `passwords`;
   // `terminal` y `desktop` entraron el 2026-11-16 (abrir consolas y usar el escritorio de tus
   // máquinas: los mira el agente, no firman el transporte).
+  //
+  // `transport` entró el 2026-12-06 y va en la columna de MIEMBRO, no en la de firmar: es
+  // RECIBIR el cajón `transport` (el TURN y el buzón del perfil), con envoltura a su `encPub`
+  // como cualquier cajón. No firma ninguna respuesta. El nombre se parece y por eso se dice
+  // aquí: lo que esta prueba prohíbe es una capacidad que conceda firmar con la `sealPub`.
   assert.deepEqual([...CAPS].sort(),
-    ['admin', 'approve', 'desktop', 'passwords', 'read', 'replica', 'sealer', 'sign', 'store', 'terminal', 'unattended'])
-  for (const c of ['seal', 'transport', 'serve']) {
+    ['admin', 'approve', 'desktop', 'passwords', 'read', 'replica', 'sealer', 'sign', 'store', 'terminal', 'transport', 'unattended'])
+  assert.notEqual(capScope('transport'), 'vault:sign', '`transport` recibe un cajón; no firma')
+  for (const c of ['seal', 'serve']) {
     assert.ok(!CAPS.includes(c), `«${c}» no puede ser una capacidad de miembro: firmar el transporte no es leer`)
   }
   // Y `sealer`, que sí está, es sellar el ACTA — no la llave que firma las respuestas.

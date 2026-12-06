@@ -137,7 +137,8 @@ const es = {
     unattended: 'unattended',
     replica: 'replica',
     terminal: 'terminal',
-    desktop: 'desktop'
+    desktop: 'desktop',
+    transport: 'transport'
   },
   // CADA PISTA SE SOSTIENE SOLA. Antes colgaban del título —«hacerlo desde ese aparato»
   // continuaba a «Conectar y quitar dispositivos»—; ahora el título es la palabra que se
@@ -160,7 +161,8 @@ const es = {
     // El replicador reparte y no puede nada más: no abre lo que entrega ni cambia nada.
     replica: 'repartir los sobres que esta bóveda ya firmó, tal como salieron: no puede abrirlos ni cambiar nada. Solo sirve en otra máquina',
     terminal: 'abrir consolas en tus máquinas con Dotrino Terminal',
-    desktop: 'usar el escritorio de tus máquinas con Dotrino Remote Desktop'
+    desktop: 'usar el escritorio de tus máquinas con Dotrino Remote Desktop',
+    transport: 'recibir el TURN y el buzón de tu cuenta (cajón «transport»), para enviar archivos fuera de tu red'
   },
   confirmAdmin: (id) => `¿Dejar que ${id} conecte y quite dispositivos sin venir aquí?`,
   capGiven: (n) => `Concedido: ${n}`,
@@ -746,7 +748,8 @@ const en = {
     unattended: 'unattended',
     replica: 'replica',
     terminal: 'terminal',
-    desktop: 'desktop'
+    desktop: 'desktop',
+    transport: 'transport'
   },
   // Cada pista se sostiene sola: el título es la palabra, no una frase que continuar.
   capHint: {
@@ -760,7 +763,8 @@ const en = {
     unattended: 'take private keys without asking you. Off, it must be approved from a device with «approve» every time it starts',
     replica: 'hand out the envelopes this vault already signed, exactly as they left: it cannot open them or change anything. Only useful on another machine',
     terminal: 'open consoles on your machines with Dotrino Terminal',
-    desktop: 'use the desktop of your machines with Dotrino Remote Desktop'
+    desktop: 'use the desktop of your machines with Dotrino Remote Desktop',
+    transport: 'get your account TURN and mailbox (the «transport» drawer), to send files outside your network'
   },
   confirmAdmin: (id) => `Let ${id} connect and remove devices without coming here?`,
   capGiven: (n) => `Granted: ${n}`,

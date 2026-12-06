@@ -89,11 +89,19 @@ test('el contenido no se cruza entre perfiles', () => {
 test('un dispositivo de un perfil no puede usar el otro perfil', async () => {
   const [a, b] = mgr.list()
   const dev = await pair(mgr.get(a.id))
-  // Su cert es válido… pero pidiéndoselo a la maestra del OTRO perfil. No está en SU acta, así
+  // Su cert es válido… pero pidiéndoselo a la bóveda del OTRO perfil. No está en SU acta, así
   // que esa bóveda ni le contesta (`gate.js`): ni un «no», que ya diría algo.
+  //
+  // Va con el acta de B: desde identity 0.140.2 el pedido se sella a las bóvedas que nombra el
+  // acta que lleva el aparato (`sendToVault`), no a `master`. Con el acta de A el pedido llegaba
+  // a A, que sí le contesta, y la prueba ya no miraba lo que dice. Con el acta de B el propio
+  // aparato ya se para antes de mandar nada (no tiene la llave de contenido de B); si llegara a
+  // mandarlo, B callaría. Las dos cosas son «no puede usar el otro perfil». La puerta de la
+  // bóveda en sí la cubre `gate.test.mjs`.
+  const actaB = (await mgr.get(b.id).identity.profileActa()).acta
   await assert.rejects(
-    () => store({ ...dev, master: mgr.get(b.id).master }, 'getStats'),
-    /timeout waiting for the vault response/
+    () => store({ ...dev, master: mgr.get(b.id).master, acta: actaB }, 'getStats'),
+    /timeout waiting for the vault response|does not hold the profile content key/
   )
 })
 
