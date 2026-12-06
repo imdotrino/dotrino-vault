@@ -455,8 +455,8 @@ No depende de ninguna decisión pendiente. **Se puede empezar ya.**
       revocado se cae al vencer su cert.
 - [ ] Tests: `node --test` verde en identity y vault; test nuevo del `commitCode` (aprobar
       con código equivocado **no** debe emitir cert).
-- [ ] Publicar `@dotrino/identity` y `@dotrino/vault` (commit → tag → `npm publish`).
-- [ ] Publicar `@dotrino/env` **en la misma tanda**, con `npm run release:env -- --publish`.
+- [ ] Publicar `@dotrino/identity` y `@dotrino/vault` (commit → tag `lib-v<ver>`; lo publica la forja).
+- [ ] Publicar `@dotrino/env` **en la misma tanda**: `node packaging/release-env.mjs` y tag `env-v<ver>`.
       No es opcional ni cosmético: el wrapper no tiene código propio, así que si se
       queda atrás la gente instala un cliente viejo y el fallo aparece lejos de acá
       (un enrolamiento contra un vault al día devuelve `invalid cert: no-record`).

@@ -730,8 +730,18 @@ hermano en `../dotrino-proxy` (`secrets.e2e`, `multiprofile.e2e`,
 `pairing-rendezvous.e2e`): no se saltan solos, así que sin ese repo al lado `npm test`
 falla.
 
-Etiquetar `vaultd-v<ver>` publica la imagen de Docker en GHCR. Etiquetar `v<ver>` lanza
-`release.yml`, que construye, atestigua y sube a la release el `.deb`, el `.rpm` y el tarball.
+**Publicar es etiquetar, y lo publica la forja** (`dotrino-forge`, CONVENCIONES §11.3), no
+GitHub. Cada tag es una línea de `dotrino.release` del `package.json`, firmado:
+
+| Tag | Qué publica |
+|---|---|
+| `v<ver>` | los binarios: `.deb`, `.rpm`, tarball, Lambda (zip + plantilla) y SBOM, que compila CodeBuild (`packaging/release-linux.sh`), más la app de macOS y el instalador de Windows, que compilan la Mac y la VM (`dotrino-forge/bin/native-agent.sh . v<ver>`). Todo va firmado con KMS al espejo, que es de donde se actualiza la bóveda |
+| `vaultd-v<ver>` | `@dotrino/vaultd` (y la imagen de Docker en GHCR) |
+| `lib-v<ver>` | `@dotrino/vault` |
+| `env-v<ver>` | `@dotrino/env`, a la versión de lib (`node packaging/release-env.mjs`; `test/env-pkg.test.mjs` falla si se separan) |
+
+npm es una copia: el `release.yml` de GitHub solo reenvía lo que dejó la forja en el espejo. Antes de
+publicar corren las pruebas (con el proxio de `dotrino-proxy` al lado) y `@dotrino/roadmap check`.
 
 ### Enrolar y usar desde un dispositivo (Node, para testing)
 
