@@ -1,18 +1,16 @@
 /**
- * LA CONSOLA NO CORRE UNA COPIA VIEJA DE SU PROPIO `lib/`.
+ * LA CONSOLA CORRE EL `lib/` DE ESTE MISMO COMMIT.
  *
- * `web/` (vault.dotrino.com) consume `@dotrino/vault` desde npm aunque el paquete se
- * construya en este mismo repo, y tiene que ser así: `admin.js` importa
- * `@dotrino/identity/content` por su nombre, y ese nombre se resuelve desde donde vive el
- * archivo — en CI solo se instala `web/`, así que importarlo de `../../lib/src` deja el
- * build sin `node_modules` donde mirar. Se probó, y el deploy se cayó.
+ * `web/` (vault.dotrino.com) instala `@dotrino/vault` desde `file:../lib` con
+ * `install-links=true` en `web/.npmrc`: npm COPIA lib como si fuera un paquete publicado e
+ * instala sus dependencias, así que `admin.js` encuentra `@dotrino/identity/content` por su
+ * nombre aunque en CI solo se instale `web/` (lo que tumbó el deploy cuando se importaba de
+ * `../../lib/src`, sin node_modules donde mirar).
  *
- * El precio de eso es un número que hay que mover a mano, y los números que se mueven a
- * mano se quedan quietos: la consola corrió 0.50 con el `lib/` en 0.52 durante dos
- * versiones. Nadie lo vio porque el `package.json` no miente — dice exactamente lo viejo
- * que es, y justo por eso nadie lo lee.
- *
- * Esta prueba lo lee.
+ * Antes la consola pineaba la versión de npm, y eso fallaba dos veces: el número se movía a
+ * mano y se quedaba atrás (0.50 con lib en 0.52), y cuando sí se movía, el deploy corría en el
+ * mismo push que el tag, antes de que npm la tuviera, y se caía (2026-12-06, 0.123.6 y
+ * 0.123.7). Con `file:` no hay número que mover ni carrera con npm.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,22 +19,13 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
-const leer = async (p) => JSON.parse(await readFile(join(repo, p), 'utf8'))
 
-test('web pinea el @dotrino/vault de este repo, no uno anterior', async () => {
-  const lib = (await leer('lib/package.json')).version
-  const pin = (await leer('web/package.json')).dependencies['@dotrino/vault']
-  assert.equal(pin, lib,
-    `web/package.json pinea @dotrino/vault ${pin} y lib/ va por ${lib}. ` +
-    'Publica lib y sube el pin (o baja el de lib, si aún no salió).')
+test('web instala @dotrino/vault desde el lib/ de este repo', async () => {
+  const pkg = JSON.parse(await readFile(join(repo, 'web/package.json'), 'utf8'))
+  assert.equal(pkg.dependencies['@dotrino/vault'], 'file:../lib')
 })
 
-/**
- * Y el pin es EXACTO. Con `^` el build de CI se trae lo último que haya en npm, que puede
- * no ser lo que dice este repo — y entonces la comprobación de arriba pasa mientras la
- * consola corre otra cosa. Es además lo que manda CONVENCIONES §1.1 (`save-exact`).
- */
-test('el pin es exacto, sin ^ ni ~', async () => {
-  const pin = (await leer('web/package.json')).dependencies['@dotrino/vault']
-  assert.match(pin, /^\d+\.\d+\.\d+$/, `el pin de @dotrino/vault no es exacto: ${pin}`)
+test('y lo copia (install-links), no lo enlaza: un enlace deja a lib sin sus dependencias', async () => {
+  const npmrc = await readFile(join(repo, 'web/.npmrc'), 'utf8')
+  assert.match(npmrc, /^install-links=true$/m)
 })
