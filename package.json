@@ -1,6 +1,6 @@
 {
   "name": "@dotrino/vaultd",
-  "version": "0.199.5",
+  "version": "0.199.6",
   "type": "module",
   "description": "Certificador personal de Dotrino: daemon headless que custodia la clave maestra y delega capacidades a tus dispositivos por el proxy. Tu CA propia.",
   "bin": {
@@ -62,7 +62,7 @@
     "dist": "web/dist",
     "build": "cd web && npm install && npm run build",
     "release": {
-      "check": "git clone -q s3://dotrino-git/dotrino-proxy ../dotrino-proxy && (cd ../dotrino-proxy && npm install --omit=dev --no-audit --no-fund) && npm ci && npm test && npx --yes @dotrino/roadmap@latest check",
+      "check": "git clone -q -b main s3://dotrino-git/dotrino-proxy ../dotrino-proxy && (cd ../dotrino-proxy && npm install --omit=dev --no-audit --no-fund) && npm ci && npm test && npx --yes @dotrino/roadmap@latest check",
       "tags": {
         "v": {
           "build": "bash packaging/release-linux.sh",

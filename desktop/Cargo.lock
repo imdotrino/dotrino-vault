@@ -886,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "dotrino-vault-desktop"
-version = "0.199.5"
+version = "0.199.6"
 dependencies = [
  "iced",
  "image",
