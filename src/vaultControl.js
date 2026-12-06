@@ -212,6 +212,8 @@ async function waitFor (name, { tries = 60, interval = 100, req = null, since = 
  * Manda una orden de perfil y espera el volcado. `profile` (id/nombre) es tanto el
  * OPERANDO (para use/rm/rename) como el DESTINO (para unlock/lock/password). La
  * contraseña viaja en un archivo 0600 que el daemon borra al leerlo.
+ * @param {string} op
+ * @param {{ profile?: string, [field: string]: any }} [opts]  lo demás viaja tal cual al daemon
  */
 async function profileOp (op, { profile, ...fields } = {}) {
   requireAlive() // nunca escribir la contraseña si no hay quien la consuma
@@ -299,6 +301,8 @@ export async function listLogins (profile) {
  *
  * Se pueden tener VARIOS por perfil, cada uno con sus permisos: son miembros del acta como
  * cualquier otro aparato.
+ * @param {{ user?: string, password?: string, label?: string, caps?: string[] }} [opts]  `user` y
+ *   `password` hacen falta: sin ellos el protocolo de contraseña o la bóveda lo rechazan.
  */
 export async function addLogin ({ user, password, label = 'equipo prestado', caps = ['sign', 'read', 'store'] } = {}) {
   const { client: opaque } = await import('@dotrino/opaque')
@@ -321,6 +325,8 @@ export async function addLogin ({ user, password, label = 'equipo prestado', cap
  * Cambiar la contraseña es ABRIR y volver a cerrar, así que hace falta la vieja: el
  * paquete de llaves está cerrado con lo que salía de ella, y sin abrirlo no hay qué
  * volver a cerrar. Perderla no se arregla desde aquí — se quita el aparato y se crea otro.
+ * @param {{ user?: string, oldPassword?: string, newPassword?: string }} [opts]  hacen falta los tres:
+ *   sin ellos el protocolo de contraseña o la bóveda lo rechazan.
  */
 export async function passwdLogin ({ user, oldPassword, newPassword } = {}) {
   const { client: opaque } = await import('@dotrino/opaque')
@@ -840,6 +846,9 @@ export function pairUrl (qr) {
   return { url: inviteUrl(qr), code, payload: JSON.stringify(qr), b64: code }
 }
 
+/**
+ * @param {{ profile?: string, service?: string, label?: string, caps?: string[] }} [opts]
+ */
 export async function startPairing ({ profile, service, label, caps } = {}) {
   requireAlive()
   rm(F.pair); rm(F.pending)

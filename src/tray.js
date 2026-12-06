@@ -146,8 +146,10 @@ export function startTray ({ log = console.log, platform = process.platform, env
     })
     // El icono no debe retener al daemon: el daemon se va cuando le toca y la tubería se cierra.
     child.unref()
-    child.stdin.on('error', () => {})
-    child.stdin.unref?.()
+    // La tubería es un socket por debajo, que sí tiene `unref`; el tipo `Writable` no lo dice.
+    const pipe = /** @type {import('node:stream').Writable & { unref?: () => void }} */ (child.stdin)
+    pipe.on('error', () => {})
+    pipe.unref?.()
   }
 
   tick()

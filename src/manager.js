@@ -30,6 +30,7 @@ export function assertCanRemove ({ isMaster, memberCount, sealerCount = 1, name 
   // que existe el multivault, y el freno tiene que dejar de estorbar en ese caso.
   if (!isMaster || memberCount <= 1 || sealerCount > 1) return true
   const others = memberCount - 1
+  /** @type {Error & { code?: string, members?: number }} */
   const e = new Error(
     `this vault is the only one that can seal account "${name}", and it has ${others} more device(s): ` +
     'give another one the sealing permission first (`caps <ID> +sealer`). Deleting it like this ' +
@@ -40,6 +41,15 @@ export function assertCanRemove ({ isMaster, memberCount, sealerCount = 1, name 
   throw e
 }
 
+/**
+ * Levanta todos los perfiles de `root`, cada uno con su bóveda.
+ * @param {object} [opts]
+ * @param {string} [opts.root]  la raíz de datos (def. la del usuario)
+ * @param {string} [opts.proxyUrl]
+ * @param {(...a: any[]) => void} [opts.log]
+ * @param {(info: { deviceId: string, scope: any, machine: any, profile: string, profileName: string }) => void} [opts.onEnrollChallenge]
+ * @param {number} [opts.autoLockMs]  cuánto tarda la consola en cerrarse sola; sin él, el de `openProfiles`
+ */
 export async function startVaultManager ({ root = dataDir(), proxyUrl, log = console.log, onEnrollChallenge, autoLockMs } = {}) {
   ensureDir(root)
   // El keypair de transporte del proxy-client es del PROCESO, no de la identidad:

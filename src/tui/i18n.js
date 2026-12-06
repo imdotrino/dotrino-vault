@@ -55,6 +55,7 @@ const es = {
   loginOpen: (n) => `${n} abierto${n === 1 ? '' : 's'}`,
   loginWait: (s) => `espera ${s} s`,
   loginCreated: (d) => `creado ${d}`,
+  /** @param {{ hasLogins?: boolean, hasSessions?: boolean, blocked?: boolean }} [o] */
   helpLogins: ({ hasLogins, hasSessions, blocked } = {}) => [
     '←→ pestaña', '↑↓', 'n nuevo',
     ...(hasSessions ? ['x cerrar sesiones'] : []),
@@ -565,6 +566,7 @@ const es = {
   // Anunciar teclas muertas confunde y además las quema para otros usos.
   // `e variables` solo en un SERVICIO: es el único que las lee, así que en un teléfono
   // era una tecla que solo sabía decir que no.
+  /** @param {{ pending?: boolean, hasDevices?: boolean, isService?: boolean, drafts?: boolean, curBlocked?: boolean }} [o] */
   helpDevices: ({ pending, hasDevices, isService, drafts, curBlocked } = {}) => [
     '←→ pestaña', '↑↓', 'p emparejar',
     ...(drafts ? ['g guardar permisos'] : []),
@@ -577,11 +579,13 @@ const es = {
   renameDeviceLabel: (id) => `¿Cómo quieres llamar a ${id}?`,
   renameDeviceHint: 'el nombre con el que lo reconoces (Esc cancela)',
   deviceRenamed: (n) => `Ahora se llama «${n}»`,
+  /** @param {{ hasSecrets?: boolean }} [o] */
   helpSecrets: ({ hasSecrets } = {}) => [
     '←→ pestaña', '↑↓', 'n nueva variable', 'i cargar varias',
     ...(hasSecrets ? ['v ver valor', 't pública/privada', 'r renombrar', 'x quitar (variable/scope)'] : []),
     'F5 refrescar', 'Esc bóvedas', 'l English', 'q salir'
   ],
+  /** @param {{ hasVars?: boolean }} [o] */
   helpDevVars: ({ hasVars } = {}) => [
     '↑↓', 'n nueva variable', 'i cargar varias',
     ...(hasVars ? ['v ver valor', 't pública/privada', 'x quitar'] : []),
@@ -668,6 +672,7 @@ const en = {
   loginOpen: (n) => `${n} open`,
   loginWait: (s) => `wait ${s} s`,
   loginCreated: (d) => `created ${d}`,
+  /** @param {{ hasLogins?: boolean, hasSessions?: boolean, blocked?: boolean }} [o] */
   helpLogins: ({ hasLogins, hasSessions, blocked } = {}) => [
     '←→ tab', '↑↓', 'n new',
     ...(hasSessions ? ['x close sessions'] : []),
@@ -1130,6 +1135,7 @@ const en = {
 
   helpProfilesEmpty: ['↑↓', 'Enter choose', 'n new', 'j join', 's settings', 'l Español', 'q quit'],
   helpProfiles: ['↑↓', 'Enter open', 'p pair', 'j join', 'n new', 'r rename', 'd delete', 'c password', 'x drop-password', 'y keys', 'o backup', 'u unlock', 'k lock', 's settings', 'l Español', 'q quit'],
+  /** @param {{ pending?: boolean, hasDevices?: boolean, isService?: boolean, drafts?: boolean, curBlocked?: boolean }} [o] */
   helpDevices: ({ pending, hasDevices, isService, drafts, curBlocked } = {}) => [
     '←→ tab', '↑↓', 'p pair',
     ...(drafts ? ['g save permissions'] : []),
@@ -1142,11 +1148,13 @@ const en = {
   renameDeviceLabel: (id) => `What do you want to call ${id}?`,
   renameDeviceHint: 'the name you recognise it by (Esc cancels)',
   deviceRenamed: (n) => `Now called "${n}"`,
+  /** @param {{ hasSecrets?: boolean }} [o] */
   helpSecrets: ({ hasSecrets } = {}) => [
     '←→ tab', '↑↓', 'n new variable', 'i load several',
     ...(hasSecrets ? ['v show value', 't public/private', 'r rename', 'x remove (variable/scope)'] : []),
     'F5 refresh', 'Esc vaults', 'l Español', 'q quit'
   ],
+  /** @param {{ hasVars?: boolean }} [o] */
   helpDevVars: ({ hasVars } = {}) => [
     '↑↓', 'n new variable', 'i load several',
     ...(hasVars ? ['v show value', 't public/private', 'x remove'] : []),

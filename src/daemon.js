@@ -78,6 +78,7 @@ function assertSingleInstance (dir) {
   }
 }
 
+/** Los argumentos de la línea de órdenes no se usan: todo sale del entorno y del dir de datos. */
 export async function runDaemon () {
   const dir = dataDir()
   const proxyUrl = process.env.PROXY_URL || 'wss://proxy.dotrino.com'
@@ -1158,8 +1159,8 @@ export async function runDaemon () {
   let lastFailure = null
   const checkRelease = async () => {
     let r
-    try { r = await latestRelease() } catch (e) { r = { ok: false, reason: e?.message || String(e) } }
-    if (!r.ok) {
+    try { r = await latestRelease() } catch (e) { r = { ok: /** @type {const} */ (false), reason: e?.message || String(e) } }
+    if (r.ok === false) {
       if (r.reason !== lastFailure) console.log(`[vault] could not check for a new version: ${r.reason} · trying again in an hour`)
       lastFailure = r.reason
       // Un fallo al arrancar (la red todavía no está) no puede costar un día entero.
@@ -1299,7 +1300,7 @@ export async function runDaemon () {
       clearAsked(dir)
       if (unansweredRequest) { unansweredRequest = null; writeState() }
       const res = await installRelease(r, { log: (m) => console.log(m), kind, pid: process.pid })
-      if (!res.ok) {
+      if (res.ok === false) {
         // Lo que NO cuadra no se instala, y se dice por qué: el archivo queda a mano.
         console.log(`[vault] update to ${r.version} NOT installed: ${res.reason}${res.file ? ` (file left at ${res.file})` : ''}`)
         return
@@ -1405,10 +1406,10 @@ async function ensureTrayWindow () {
   if (!gui || path.dirname(gui) === userBinDir()) return
   if (guiSupportsTray(gui)) return
   const rel = await latestRelease()
-  if (!rel?.ok) { console.log('[vault] tray icon: could not read the release to get the window: %s', rel?.reason || 'no reason given'); return }
+  if (!rel || rel.ok === false) { console.log('[vault] tray icon: could not read the release to get the window: %s', (rel && 'reason' in rel && rel.reason) || 'no reason given'); return }
   console.log('[vault] tray icon: %s is too old; installing the window of %s next to the vault', gui, rel.version)
   const r = await installUserRelease(rel, { log: console.log, onlyWindow: true })
-  if (!r.ok) { console.log('[vault] tray icon: could not install the window (%s): %s', r.code || 'error', r.reason); return }
+  if (r.ok === false) { console.log('[vault] tray icon: could not install the window (%s): %s', r.code || 'error', r.reason); return }
   console.log('[vault] tray icon: window %s installed next to the vault', rel.version)
   startTray({ log: console.log })
 }

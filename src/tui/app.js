@@ -105,7 +105,7 @@ function flash (st, text, kind = 'ok') { st.flash = { text, kind, at: Date.now()
 function fmtExp (exp) {
   if (!exp) return '—'
   const d = new Date(exp)
-  return isNaN(d) ? String(exp) : d.toISOString().slice(0, 10)
+  return isNaN(d.getTime()) ? String(exp) : d.toISOString().slice(0, 10)
 }
 
 const shortScope = (scope) => {
@@ -212,7 +212,7 @@ function checkForUpdate (st, { latest = up.latestRelease } = {}) {
   if (VERSION === 'dev') return
   st.update = { checking: true }
   Promise.resolve().then(() => latest()).then((r) => {
-    if (!r?.ok) { st.update = { failed: r?.reason || 'unknown' }; return }
+    if (!r || r.ok === false) { st.update = { failed: (r && 'reason' in r && r.reason) || 'unknown' }; return }
     st.update = up.isNewer(r.version, VERSION) ? { release: r, offer: true } : { current: true }
   }).catch((e) => { st.update = { failed: e?.message || String(e) } })
 }

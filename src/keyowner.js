@@ -62,6 +62,7 @@ export function assertKeyOwnsDir (dir, pub) {
   const prior = keyOwnerOf(dir)
 
   if (prior && prior !== pub) {
+    /** @type {Error & { code?: string }} */
     const e = new Error(
       'this data directory belongs to a DIFFERENT identity. Two vaults must never share one: ' +
       'each process needs its own directory, or one ends up running with the other\'s master key. ' +

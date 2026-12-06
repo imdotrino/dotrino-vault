@@ -25,6 +25,7 @@
     "src/**/*.js",
     "src/**/*.mjs",
     "src/**/*.d.ts",
+    
     "bin/**/*.js",
     "server.js",
     "index.js"
@@ -34,6 +35,7 @@
     "dist",
     "coverage",
     "**/*.test.*",
-    "**/*.spec.*"
+    "**/*.spec.*",
+    "vendor/**"
   ]
 }

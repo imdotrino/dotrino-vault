@@ -22,7 +22,6 @@ import { ipcWrite } from './ipc.js'
 export const REPO = 'imdotrino/dotrino-vault'
 export { isNewer, CHECK_EVERY_MS, download }
 
-/** La última release del vault. `{ ok:false, reason }` si no se pudo mirar, que NO es «al día». */
 /**
  * DEJA DICHO QUE SE INSTALÓ una versión nueva, para que el servicio se lo cuente a quien
  * aprueba cuando arranque con ella (`anunciarActualizacion` en daemon.js). Es el mismo
@@ -33,8 +32,17 @@ export function noteUpdated (dir, { from, to }) {
   ipcWrite(path.join(dir, 'updated.json'), { v: 1, from, to, at: Date.now() })
 }
 
+/**
+ * La última release del vault. `{ ok:false, reason }` si no se pudo mirar, que NO es «al día».
+ * Se mira siempre en el repo del vault: `source` y `repo` no se cambian desde fuera.
+ * @param {Omit<import('@dotrino/update').LatestOptions, 'source'|'repo'>} [opts]
+ * @returns {Promise<Extract<import('@dotrino/update').LatestResult, { source: 'github' }> | Extract<import('@dotrino/update').LatestResult, { ok: false }>>}
+ */
 export const latestRelease = (opts = {}) =>
-  latestVersion({ source: 'github', repo: REPO, product: 'dotrino-vault', version: VERSION, ...opts })
+  // Con `source: 'github'` lo que vuelve bien es la forma de GitHub (con `assets`); el tipo de
+  // `latestVersion` no lo distingue por la entrada, así que se dice aquí.
+  /** @type {Promise<Extract<import('@dotrino/update').LatestResult, { source: 'github' }> | Extract<import('@dotrino/update').LatestResult, { ok: false }>>} */ (
+    latestVersion({ source: 'github', repo: REPO, product: 'dotrino-vault', version: VERSION, ...opts }))
 
 /**
  * Con qué instala paquetes esta máquina: `'deb'`, `'rpm'` o `null` (ninguno de los dos).
@@ -51,6 +59,9 @@ export function systemPackager (exists = fs.existsSync) {
  * Qué archivo le toca a esta máquina. El `.deb` donde se instala con `dpkg`, el `.rpm`
  * donde se instala con `rpm` (Fedora, RHEL, openSUSE); en cualquier otro Linux, el tarball.
  * Fuera de Linux no se emite binario, y se dice en vez de bajar algo inútil.
+ * @param {import('@dotrino/update/fetch').ReleaseAsset[] | null | undefined} assets
+ * @param {{ platform?: string, arch?: string, packager?: 'deb' | 'rpm' | null }} [opts]
+ * @returns {ReturnType<typeof pickAsset>}
  */
 export function assetFor (assets, { platform = process.platform, arch = process.arch, packager = undefined } = {}) {
   if (platform !== 'linux') return { ok: false, reason: `there is no binary for ${platform}: update with npm (npx @dotrino/vaultd)` }
@@ -99,7 +110,7 @@ export function isUserInstall (execPath = process.execPath, home = os.homedir())
  */
 export async function installUserRelease (release, { binDir = userBinDir(), log = () => {}, fetchVerifiedImpl = fetchVerified, withWindow = false, onlyWindow = false } = {}) {
   const pick = pickAsset(release.assets, [{ kind: 'tar', re: /-linux-x64\.tar\.gz$/ }])
-  if (!pick.ok) return pick
+  if (pick.ok === false) return pick
   // SE TRABAJA EN DISCO, al lado de los binarios, y no en /tmp: en un VPS /tmp es un tmpfs
   // (memoria) de unos cientos de MB, y el tarball (41 MB) más el binario (125 MB) no cabían
   // — tar falló con «Disk quota exceeded» en la bóveda de Dotrino (2026-09-24). Además es la
@@ -199,13 +210,18 @@ function updateWorkDir (platform = process.platform) {
 export async function installRelease (release, { log = () => {}, kind = installKind(), fetchVerifiedImpl = fetchVerified, run = spawnDetached, execPath = process.execPath, pid = null } = {}) {
   if (kind === 'user') {
     const r = await installUserRelease(release, { log, fetchVerifiedImpl, withWindow: !!findGui() })
-    return r.ok ? { ...r, then: 'watch' } : r
+    return r.ok === true ? { ...r, then: 'watch' } : r
   }
   if (kind === 'inno') return installWindows(release, { log, fetchVerifiedImpl, run })
   if (kind === 'app') return installMac(release, { log, fetchVerifiedImpl, run, execPath, pid })
   return { ok: false, code: 'CANNOT_SELF_UPDATE', reason: kind === 'system' ? 'installed as a system package (root): update it with the system installer' : 'not installed with an installer: update it the way you installed it (npm, Docker…)' }
 }
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ log?: (m: string) => void }} [opts]
+ */
 function spawnDetached (cmd, args, { log } = {}) {
   const child = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore' })
   child.on('error', (e) => log?.(`[vault] update: could not start ${cmd}: ${e.message}`))

@@ -13,7 +13,9 @@
 // el binario SEA y en dev funciona por el interop ESM↔CJS de Node.
 import qrcodeMod from '../vendor/qrcode-generator.cjs'
 
-const qrcode = typeof qrcodeMod === 'function' ? qrcodeMod : qrcodeMod.default
+// Según el interop ESM↔CJS llega la función, o un módulo con ella en `default`.
+const qrcodeImport = /** @type {typeof qrcodeMod | { default: typeof qrcodeMod }} */ (qrcodeMod)
+const qrcode = typeof qrcodeImport === 'function' ? qrcodeImport : qrcodeImport.default
 
 /**
  * Devuelve una string con el QR listo para imprimir en la terminal, **negro sobre

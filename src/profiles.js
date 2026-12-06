@@ -196,6 +196,10 @@ function makeDoor (K, spec = {}, { checkMin = true, kek = null } = {}) {
   if (kind === 'password' && typeof spec.password !== 'string') throw Object.assign(new Error('a password is required'), { code: 'BAD_DOOR' })
   // Sin la llave de la máquina no se fabrica una contraseña: saldría sin su capa de fuera.
   if (kind === 'password' && !kek) throw Object.assign(new Error('a password door needs the machine key'), { code: 'BAD_DOOR' })
+  /**
+   * La puerta tal como se guarda en `profiles.json`.
+   * @type {{ id: string, kind: string, createdAt: number, label?: string, salt?: string, machine?: boolean, empty?: boolean, withPassword?: boolean, wrapped?: string, credId?: string, hsalt?: string, challenge?: string, serial?: string }}
+   */
   const door = { id: newDoorId(), kind, createdAt: Date.now(), ...(spec.label ? { label: String(spec.label).slice(0, MAX_NAME) } : {}) }
   if (kind === 'password' || withPassword) door.salt = b64(crypto2.randomBytes(32))
   if (kind === 'password') { door.machine = true; if (spec.password === '') door.empty = true }
@@ -616,6 +620,9 @@ export function openProfiles (root = dataDir(), { autoLockMs = AUTO_LOCK_MS, onA
     /**
      * La carpeta de paso ya tiene su llave: se le pone SU nombre y entra en el registro.
      * El `id` del perfil ES el nombre de su carpeta, y sale de la llave (`keyDirName`).
+     * @param {string} staging
+     * @param {string} name
+     * @param {{ adopt?: boolean, pub?: string }} [opts]  sin `pub`, lanza
      */
     async commit (staging, name, { adopt = false, pub } = {}) {
       if (!pub) throw new Error('cannot name the folder: the key is missing')
@@ -638,6 +645,8 @@ export function openProfiles (root = dataDir(), { autoLockMs = AUTO_LOCK_MS, onA
      * Crea un perfil entero: hace el sitio, deja que `mintKey` acuñe la llave dentro y
      * mueve la carpeta a su nombre. `mintKey(dir)` devuelve la pública, y es cosa de quien
      * llama porque generar una identidad no es asunto del registro.
+     * @param {string} name
+     * @param {{ adopt?: boolean, kek?: any, mintKey?: (dir: string) => Promise<string|null> }} [opts]  sin `mintKey`, lanza
      */
     async add (name, { adopt = false, kek = null, mintKey } = {}) {
       if (typeof mintKey !== 'function') throw new Error('add() needs mintKey to know whose folder it is')

@@ -20,6 +20,21 @@ import { MSG } from './protocol.js'
 // SELLADO (`docs/sealed-requests.md`): la petición entera a las bóvedas del acta, la respuesta a `rek`.
 import { sendToVault, acceptReply } from '@dotrino/identity/vault-seal'
 
+/**
+ * La llave de FIRMA y la de CIFRADO del aparato, como las devuelve `enroll` y se guardan.
+ * @typedef {{ publickey: string, privateJwk: JsonWebKey, label?: string, encPublickey?: string, encPrivateJwk?: JsonWebKey }} Device
+ */
+/**
+ * Con qué habla un aparato a su bóveda: su llave, su papel y el acta que conoce (a cuyas
+ * bóvedas se sella lo que pide). `dir`: dónde guarda lo suyo el cliente del proxio.
+ * @typedef {{ masterPubkey: string, proxyUrl: string, device: Device, cert: object, acta?: any, dir?: string }} DeviceConn
+ */
+
+/**
+ * @param {{ proxyUrl: string, dir?: string }} opts
+ * @returns {Promise<import('@dotrino/proxy-client').WebSocketProxyClient & { replyKey?: string }>}
+ *   con la llave de un solo uso de la respuesta (`replyKey`)
+ */
 async function freshClient ({ proxyUrl, dir = '.dotrino-vault-device' }) {
   installNodeGlobals(dir)
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
@@ -29,6 +44,7 @@ async function freshClient ({ proxyUrl, dir = '.dotrino-vault-device' }) {
   // La llave de un solo uso de la respuesta (`rek`): abre lo que la bóveda le sella, y no se anuncia.
   const { makeEncKeypair } = await import('@dotrino/proxy-client')
   const replyKey = await makeEncKeypair()
+  /** @type {import('@dotrino/proxy-client').WebSocketProxyClient & { replyKey?: string }} */
   const client = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: typeof globalThis.RTCPeerConnection === 'function', autoReconnect: false, myEncPrivateKey: replyKey.privateKey })
   client.replyKey = replyKey.encPub
   await client.connect()
@@ -60,9 +76,10 @@ function waitFor (client, predicate, timeoutMs = 30000) {
 
 /**
  * Enrola este dispositivo contra un vault (flujo endurecido).
- * @param {Object} opts
- * @param {{v:number, iss:string, proxy:string, token:string, sn:string}} opts.qr  QR v2 del vault.
+ * @param {Object} [opts]
+ * @param {{v:number, iss:string, proxy:string, token:string, sn:string}} [opts.qr]  QR v2 del vault. Sin él, lanza.
  * @param {string} [opts.label]
+ * @param {string} [opts.dir]  dónde guarda lo suyo el cliente del proxio
  * @param {(c:{deviceId:string,code:string})=>void} [opts.onChallenge]  Para MOSTRAR el código que el usuario tipea en la bóveda.
  * @param {number} [opts.approveTimeoutMs]  Cuánto esperar la aprobación humana (def 3 min).
  * @returns {Promise<{ device, cert, iss:string, acta }>}  GUARDAR `device` (incluye las privadas de firma y de
@@ -109,7 +126,7 @@ export async function enroll ({ qr, label = '', dir, onChallenge, approveTimeout
     // contra la llave de la bóveda del QR y con la regla del pilar: vale también para una
     // segunda bóveda o una que adoptó la cuenta, donde esa llave no es el `profileId`.
     const chk = await checkVaultReply({ acta: res.acta, cert: res.cert, vault: qr.iss, sub: device.publickey, justSealed: true })
-    if (!chk.ok) throw new Error('the vault reply does not check out: ' + chk.reason)
+    if (chk.ok === false) throw new Error('the vault reply does not check out: ' + chk.reason)
     // OJO: devolvemos qr.iss (la maestra que el usuario VIO), NO res.iss.
     return { device: { ...device, encPublickey: enc.encPublickey, encPrivateJwk: enc.encPrivateJwk }, cert: res.cert, iss: qr.iss, acta: res.acta }
   } finally { client.close() }
@@ -126,8 +143,11 @@ export async function verifyRevoke ({ body, signature, master, devicePubkey }) {
   return verifyDeviceSig({ publickey: master, data: body, signature })
 }
 
-/** Pide a la maestra que firme `payload` (scope vault:sign). */
-export async function requestSign ({ masterPubkey, proxyUrl, device, cert, acta = null, payload, dir } = {}) {
+/**
+ * Pide a la maestra que firme `payload` (scope vault:sign).
+ * @param {DeviceConn & { payload: any }} opts
+ */
+export async function requestSign ({ masterPubkey, proxyUrl, device, cert, acta = null, payload, dir }) {
   const client = await freshClient({ proxyUrl, dir })
   try {
     const data = { op: 'sign', payload, rek: client.replyKey, publickey: device.publickey, ts: Date.now() }
@@ -140,8 +160,11 @@ export async function requestSign ({ masterPubkey, proxyUrl, device, cert, acta 
   } finally { client.close() }
 }
 
-/** Lee un nodo del árbol del vault (scope vault:read). */
-export async function requestGet ({ masterPubkey, proxyUrl, device, cert, acta = null, id = 'root', dir } = {}) {
+/**
+ * Lee un nodo del árbol del vault (scope vault:read).
+ * @param {DeviceConn & { id?: string }} opts
+ */
+export async function requestGet ({ masterPubkey, proxyUrl, device, cert, acta = null, id = 'root', dir }) {
   const client = await freshClient({ proxyUrl, dir })
   try {
     const data = { op: 'get', id, rek: client.replyKey, publickey: device.publickey, ts: Date.now() }
@@ -161,8 +184,9 @@ export async function requestGet ({ masterPubkey, proxyUrl, device, cert, acta =
  * renovar es también como llega a un dispositivo un permiso que el dueño le concedió
  * después de emparejarlo —y como se le cae uno que le quitaron—. Un cert vencido o
  * revocado no se renueva: ahí toca volver a emparejar.
+ * @param {DeviceConn} opts
  */
-export async function requestRenew ({ masterPubkey, proxyUrl, device, cert, acta = null, dir } = {}) {
+export async function requestRenew ({ masterPubkey, proxyUrl, device, cert, acta = null, dir }) {
   const client = await freshClient({ proxyUrl, dir })
   try {
     const data = { op: 'renew', rek: client.replyKey, publickey: device.publickey, ts: Date.now() }
@@ -174,7 +198,7 @@ export async function requestRenew ({ masterPubkey, proxyUrl, device, cert, acta
     // Se valida antes de devolverlo, igual que en el enrolamiento: un cert que no firmó la
     // bóveda que ya conocemos, o que no es para esta llave, no se guarda.
     const chk = await checkVaultReply({ acta: res.acta, cert: res.cert, vault: masterPubkey, sub: device.publickey })
-    if (!chk.ok) throw new Error('invalid renewed cert: ' + chk.reason)
+    if (chk.ok === false) throw new Error('invalid renewed cert: ' + chk.reason)
     return { cert: res.cert }
   } finally { client.close() }
 }
@@ -184,8 +208,9 @@ export async function requestRenew ({ masterPubkey, proxyUrl, device, cert, acta
  * la clave de contenido del perfil: la bóveda no acepta el almacén en claro, porque el proxio
  * no cifra. `acta` es la que devolvió `enroll` (o una más nueva): de su `keyring` sale la
  * clave envuelta para este aparato.
+ * @param {DeviceConn & { method: string, args?: any }} opts
  */
-export async function requestStore ({ masterPubkey, proxyUrl, device, cert, acta, method, args, dir } = {}) {
+export async function requestStore ({ masterPubkey, proxyUrl, device, cert, acta, method, args, dir }) {
   if (!device?.encPrivateJwk) throw Object.assign(new Error('this device has no encryption key: enrol it again'), { code: 'no-enc-key' })
   const myEncPrivateKey = await importDeviceEncKey(device.encPrivateJwk)
   const mine = await myContentKey({ keyring: acta?.keyring, myPub: device.publickey, myEncPrivateKey })
@@ -211,8 +236,11 @@ export async function requestStore ({ masterPubkey, proxyUrl, device, cert, acta
  *
  * El `nonce` de un solo uso NO es decorativo: `approve` y `revoke` cambian estado, así
  * que la ventana de frescura de ±5 min no basta para descartar un replay.
+ *
+ * El resto de campos viaja tal cual dentro de lo firmado (lo propio de cada `op`).
+ * @param {DeviceConn & { op: string, nonce?: string, [field: string]: any }} opts
  */
-export async function requestAdmin ({ masterPubkey, proxyUrl, device, cert, acta = null, op, dir, nonce: dado, ...rest } = {}) {
+export async function requestAdmin ({ masterPubkey, proxyUrl, device, cert, acta = null, op, dir, nonce: dado, ...rest }) {
   const client = await freshClient({ proxyUrl, dir })
   try {
     // EL NONCE SE PUEDE DAR. Abrir la bóveda a distancia lo mete TAMBIÉN dentro del sobre
@@ -229,6 +257,7 @@ export async function requestAdmin ({ masterPubkey, proxyUrl, device, cert, acta
     if (res.type === MSG.ERROR) {
       // CON LO QUE TRAE: el `code` y —al abrir— el freno. Emparejar por el TEXTO es lo que
       // rompe en silencio en cuanto alguien lo traduce.
+      /** @type {Error & { code?: string, tries?: number, waitSec?: number }} */
       const e = new Error(res.error)
       if (res.code) e.code = res.code
       if (res.tries != null) e.tries = res.tries

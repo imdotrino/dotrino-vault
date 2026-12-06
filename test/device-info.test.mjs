@@ -46,3 +46,17 @@ test('el papel se describe sin reventar: acta, modelo viejo con fecha, o `?`', (
   assert.equal(describePaper({ exp: NaN }), '?')
 })
 
+
+test('un papel con un solo permiso suelto (string) también se enseña, y no revienta', async () => {
+  // El protocolo deja `scope: string | string[]`. Antes `dotrino-env` hacía
+  // `(cert.scope || []).join(', ')` y lanzaba `.join is not a function`, e `info` lo dejaba vacío.
+  const { scopeList } = await import('../lib/src/deviceInfo.js')
+  assert.deepEqual(scopeList('vault:secrets:proxy'), ['vault:secrets:proxy'])
+  assert.deepEqual(scopeList(['vault:sign', 'vault:read']), ['vault:sign', 'vault:read'])
+  assert.deepEqual(scopeList(undefined), [])
+  assert.deepEqual(scopeList(''), [])
+  const d = await makeDeviceKey()
+  const info = await deviceInfo({ device: d, cert: { scope: 'vault:secrets:proxy', seq: 3 } })
+  assert.deepEqual(info.scope, ['vault:secrets:proxy'])
+  assert.match(formatDeviceInfo(info), /vault:secrets:proxy/)
+})

@@ -146,6 +146,7 @@ export function openReplicaStore (dir) {
 /**
  * Arranca el replicador. No crea ninguna maestra ni ningún perfil: si no está enrolado,
  * lo dice y se para. Estrenar una identidad aquí sería justo lo que no debe existir.
+ * @param {{ dir?: string, proxyUrl?: string, wakeUrl?: string | null, onActivity?: (() => void) | null, log?: (...a: any[]) => void }} [opts]
  */
 export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null, onActivity = null, log = console.log } = {}) {
   const store = openReplicaStore(dir)

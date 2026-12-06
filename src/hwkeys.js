@@ -210,10 +210,17 @@ export async function ykChallenge ({ challenge }) {
 }
 
 /**
+ * Lo que se lee de una puerta del perfil para pedírsela a una llave (nada de esto abre sin ella).
+ * @typedef {{ id: string, kind: string, credId?: string, hsalt?: string, challenge?: string, serial?: string, withPassword?: boolean }} HwDoor
+ */
+
+/**
  * Para ABRIR: le pide a la llave enchufada los bytes de una de las puertas del perfil. Primero
  * la que NO pide toque (reto-respuesta), después la de toque (FIDO2), avisando con `onTouch`
  * justo antes de que la llave parpadee. `null` si ninguna llave de este perfil está enchufada.
  * Devuelve `{ door, secret, withPassword }`.
+ * @param {HwDoor[]} [doors]  las puertas del perfil, como las guarda `profiles.json`
+ * @param {{ onTouch?: (door: HwDoor) => void }} [opts]
  */
 export async function secretForDoors (doors = [], { onTouch = () => {} } = {}) {
   let last = null

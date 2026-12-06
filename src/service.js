@@ -239,6 +239,7 @@ export async function startDaemonService () {
  * Reinicia el daemon (tras actualizar). Con systemd o launchd lo hace el supervisor; suelto,
  * se le pide que se vaya y se lanza el nuevo cuando ya no está — dos a la vez no pueden,
  * el candado del dir de datos lo impide.
+ * @param {{ pid?: number, alive?: () => boolean }} [opts]  el proceso que corre ahora, cuando va suelto
  */
 export async function restartDaemonService ({ pid, alive } = {}) {
   if (await hasSystemdUnit()) {

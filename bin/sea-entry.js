@@ -28,6 +28,6 @@ if (argv[0] === '--tui') {
     .catch((e) => { console.error('error:', e.message); process.exit(1) })
 } else {
   // Modo daemon (servicio).
-  import('../src/daemon.js').then(({ runDaemon }) => runDaemon(argv))
+  import('../src/daemon.js').then(({ runDaemon }) => runDaemon())
     .catch((e) => { console.error('fatal daemon error:', e.message); process.exit(1) })
 }

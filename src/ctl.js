@@ -1577,6 +1577,8 @@ function askPassword (prompt) {
     // Se lee del TERMINAL, no de la entrada estándar. `secret import` ya usa stdin para
     // el `.env` (`cat .env | dotrino-vault secret import proxy`) y aun así hay que poder
     // escribir la contraseña; lo mismo vale para cualquier tubería.
+    // Un terminal: el propio stdin si lo es, o `/dev/tty` abierto aparte.
+    /** @type {import('node:tty').ReadStream} */
     let stdin = process.stdin
     let own = null
     if (!stdin.isTTY) {
@@ -1892,7 +1894,7 @@ async function cmdUpdate (args = []) {
 
   process.stdout.write('Mirando qué hay publicado… ')
   const r = await latestRelease()
-  if (!r.ok) {
+  if (r.ok === false) {
     console.log('')
     console.error('No se pudo mirar (%s). No es que estés al día: es que no se sabe.', r.reason)
     process.exit(1)
@@ -1911,7 +1913,7 @@ async function cmdUpdate (args = []) {
   if (kind === 'inno' || kind === 'app') {
     process.stdout.write('Bajando y comprobando la firma… ')
     const res = await installRelease(r, { kind })
-    if (!res.ok) {
+    if (res.ok === false) {
       console.log('')
       console.error('%sNO se instala nada.%s %s', R, Z, res.reason)
       if (res.file) console.error('El archivo quedó en %s, sin tocar nada.', res.file)
@@ -1942,7 +1944,7 @@ async function cmdUpdate (args = []) {
   if (isUserInstall()) {
     process.stdout.write('Bajando y comprobando la firma… ')
     const res = await installUserRelease(r)
-    if (!res.ok) {
+    if (res.ok === false) {
       console.log('')
       console.error('%sNO se instala nada.%s %s', R, Z, res.reason)
       if (res.file) console.error('El archivo quedó en %s, sin tocar nada.', res.file)
@@ -1971,7 +1973,7 @@ async function cmdUpdate (args = []) {
   }
 
   const pick = assetFor(r.assets)
-  if (!pick.ok) { console.error('%s', pick.reason); process.exit(1) }
+  if (pick.ok === false) { console.error('%s', pick.reason); process.exit(1) }
 
   process.stdout.write(`Bajando ${pick.asset.name}… `)
   let file
@@ -1980,7 +1982,7 @@ async function cmdUpdate (args = []) {
 
   process.stdout.write('Comprobando la firma… ')
   const v = await verifyArtifact(file)
-  if (!v.ok) {
+  if (v.ok === false) {
     console.log('')
     console.error('%sNO se instala nada.%s %s', R, Z, v.reason)
     console.error('El archivo quedó en %s, sin tocar el sistema.', file)

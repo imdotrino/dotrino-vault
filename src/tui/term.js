@@ -91,6 +91,7 @@ export function padEnd (s, width) {
  * `color: true` fuerza los estilos aunque no haya terminal: lo usa el puente de la ventana
  * (`gui.js`), que convierte esos mismos escapes en tramos con estilo. Así las filas que
  * pinta la TUI son, carácter a carácter, las que pinta la ventana.
+ * @param {{ color?: boolean }} [opts]
  */
 export function makeTheme ({ color } = {}) {
   const on = color ?? supportsColor()
