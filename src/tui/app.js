@@ -2195,40 +2195,144 @@ async function onKeySecrets (term, st, key) {
     promptNewVariable(term, st)
   } else if (ch === 'i') {
     promptLoadScopeVars(term, st)
+  } else if (await onVarKey(term, st, key.name === 'delete' ? 'x' : ch, cur, 'secrets')) {
+    // ver / pública-privada / renombrar / quitar una variable: lo mismo en Transporte
   } else if ((ch === 'x' || key.name === 'delete') && cur) {
-    if (cur.key) {
-      setConfirm(st, {
-        text: i.removeVarConfirm(cur.ns, cur.key),
-        onYes: async () => {
-          st.confirm = null
-          const r = await guard(term, st, i.removingVar, () => vc.deleteSecret(cur.ns, cur.key, activeId(st)))
-          if (r.ok) { flash(st, i.varRemoved); st.secrets = r.v; st.sel.secrets = Math.max(0, st.sel.secrets - 1) }
-        },
-        onNo: () => { st.confirm = null }
-      })
-    } else {
-      const count = (st.secrets?.ns?.[cur.ns] || []).length
-      setConfirm(st, {
-        text: i.removeScopeConfirm(cur.ns, count),
-        onYes: async () => {
-          st.confirm = null
-          const r = await guard(term, st, i.removingScope, () => vc.deleteScope(cur.ns, activeId(st)))
-          if (r.ok) { flash(st, i.scopeRemoved(cur.ns)); st.secrets = r.v; st.sel.secrets = 0 }
-        },
-        onNo: () => { st.confirm = null }
-      })
-    }
-  } else if (ch === 'v' && cur?.key) {
-    await revealValue(term, st, `ns:${cur.ns}`, cur.key, cur.public)
-  } else if (ch === 't' && cur?.key) {
-    await toggleVisibility(term, st, cur.public, () => vc.setSecretVisibility(cur.ns, cur.key, !cur.public, activeId(st), activePwd(st)))
-  } else if (ch === 'r' && cur?.key) {
-    // SIN `await`: el prompt solo ABRE el cuadro de entrada y vuelve. Esperarlo aquí
-    // congelaba la TUI entera — ver `promptRenameVariable`.
-    promptRenameVariable(term, st, cur)
+    // Lo que queda es la fila del scope: la de una variable ya la atendió `onVarKey`.
+    const count = (st.secrets?.ns?.[cur.ns] || []).length
+    setConfirm(st, {
+      text: i.removeScopeConfirm(cur.ns, count),
+      onYes: async () => {
+        st.confirm = null
+        const r = await guard(term, st, i.removingScope, () => vc.deleteScope(cur.ns, activeId(st)))
+        if (r.ok) { flash(st, i.scopeRemoved(cur.ns)); st.secrets = r.v; st.sel.secrets = 0 }
+      },
+      onNo: () => { st.confirm = null }
+    })
   } else if (key.name === 'f5') {
     await refreshSecrets(term, st)
   }
+  return true
+}
+
+/**
+ * LO QUE SE LE HACE A UNA VARIABLE YA GUARDADA, igual en Secretos y en Transporte (que es el
+ * mismo cajón visto de otra forma): ver el valor, pública/privada, renombrar y quitar.
+ * `selKey` es el índice de selección que corrige al quitar. Devuelve si la tecla era suya.
+ */
+async function onVarKey (term, st, ch, cur, selKey) {
+  if (!cur?.key || cur.missing) return false
+  const i = L(st)
+  if (ch === 'v') {
+    await revealValue(term, st, `ns:${cur.ns}`, cur.key, cur.public)
+  } else if (ch === 't') {
+    await toggleVisibility(term, st, cur.public, () => vc.setSecretVisibility(cur.ns, cur.key, !cur.public, activeId(st), activePwd(st)))
+  } else if (ch === 'r') {
+    // SIN `await`: el prompt solo ABRE el cuadro de entrada y vuelve. Esperarlo aquí
+    // congelaba la TUI entera — ver `promptRenameVariable`.
+    promptRenameVariable(term, st, cur)
+  } else if (ch === 'x') {
+    setConfirm(st, {
+      text: i.removeVarConfirm(cur.ns, cur.key),
+      onYes: async () => {
+        st.confirm = null
+        const r = await guard(term, st, i.removingVar, () => vc.deleteSecret(cur.ns, cur.key, activeId(st)))
+        if (r.ok) { flash(st, i.varRemoved); st.secrets = r.v; st.sel[selKey] = Math.max(0, st.sel[selKey] - 1) }
+      },
+      onNo: () => { st.confirm = null }
+    })
+  } else return false
+  return true
+}
+
+/**
+ * EL TRANSPORTE DEL PERFIL (`dotrino-proxy-client/docs/transporte-del-perfil.md`): el TURN y el
+ * buzón de esta cuenta. Es el cajón `transport`, un cajón como cualquier otro; esta pestaña
+ * existe para que se encuentre sin saber cómo se llama y diga qué falta. Sin TURN ni buzón los
+ * aparatos se hablan directo o por el proxio, que no lleva más de 768 KB.
+ */
+const TRANSPORT_NS = 'transport'
+const TRANSPORT_SETS = {
+  cloudflare: ['TURN_PROVIDER', 'TURN_KEY_ID', 'TURN_KEY_API_TOKEN'],
+  coturn: ['TURN_PROVIDER', 'TURN_URLS', 'TURN_SECRET'],
+  mailbox: ['MAILBOX_BUCKET', 'MAILBOX_ACCESS_KEY_ID', 'MAILBOX_SECRET_ACCESS_KEY', 'MAILBOX_REGION', 'MAILBOX_ENDPOINT', 'MAILBOX_TTL_HOURS']
+}
+const MAILBOX_REQUIRED = ['MAILBOX_BUCKET', 'MAILBOX_ACCESS_KEY_ID', 'MAILBOX_SECRET_ACCESS_KEY']
+
+/** Qué hay en el cajón, sin abrir ningún valor: solo por los nombres. */
+function transportState (keys) {
+  const has = (k) => keys.includes(k)
+  const turnKeys = ['TURN_KEY_ID', 'TURN_KEY_API_TOKEN', 'TURN_URLS', 'TURN_SECRET']
+  const cf = TRANSPORT_SETS.cloudflare.every(has)
+  const co = TRANSPORT_SETS.coturn.every(has)
+  const turn = cf || co ? 'ok' : (has('TURN_PROVIDER') || turnKeys.some(has) ? 'partial' : 'none')
+  const mb = MAILBOX_REQUIRED.every(has) ? 'ok' : (TRANSPORT_SETS.mailbox.some(has) ? 'partial' : 'none')
+  return { turn, mailbox: mb }
+}
+
+function transportRows (st, t) {
+  const i = L(st)
+  const vars = sortByKey(st.secrets?.ns?.[TRANSPORT_NS] || [])
+  const keys = vars.map((v) => v.key)
+  const state = transportState(keys)
+  const line = (label, s) => t[s === 'ok' ? 'ok' : s === 'partial' ? 'warn' : 'muted'](' ' + label + ': ' + i.trState[s])
+  const rows = [
+    { text: t.muted(' ' + i.trIntro), sel: false },
+    { text: '', sel: false },
+    { text: line(i.trTurn, state.turn), sel: false },
+    { text: line(i.trMailbox, state.mailbox), sel: false }
+  ]
+  // QUIÉN LO RECIBE: el cajón solo se envuelve a los aparatos con el permiso `transport`. Sin
+  // ninguno, configurar el TURN no le sirve a nadie, y eso se dice aquí y no en otra pestaña.
+  const who = (st.members || []).filter((m) => (m.caps || []).includes('transport'))
+  rows.push({ text: (who.length ? t.ok : t.warn)(' ' + (who.length ? i.trWho(who.map((m) => deviceIdOf(st, m.pub)).join(', ')) : i.trNobody)), sel: false })
+  rows.push({ text: '', sel: false })
+  if (vars.length) {
+    rows.push({ text: t.accent(' ▸ ' + TRANSPORT_NS) + t.muted(i.scopeOf(TRANSPORT_NS)), sel: false })
+    for (const k of vars) rows.push({ text: varLine(k, t, i), sel: true, meta: { ns: TRANSPORT_NS, key: k.key, public: k.public } })
+    rows.push({ text: '', sel: false })
+  }
+  // LO QUE FALTA, como filas que se rellenan con Enter: TURN (Cloudflare o coturn, el que se
+  // haya empezado; si ninguno, los dos) y el buzón.
+  const missing = []
+  const add = (k, hint) => { if (!keys.includes(k) && !missing.some((m) => m.key === k)) missing.push({ key: k, hint }) }
+  const started = keys.includes('TURN_URLS') || keys.includes('TURN_SECRET') ? ['coturn'] : keys.includes('TURN_KEY_ID') || keys.includes('TURN_KEY_API_TOKEN') ? ['cloudflare'] : ['cloudflare', 'coturn']
+  if (state.turn !== 'ok') for (const set of started) for (const k of TRANSPORT_SETS[set]) add(k, i.trHint[k] || set)
+  if (state.mailbox !== 'ok') for (const k of TRANSPORT_SETS.mailbox) add(k, i.trHint[k] || '')
+  if (missing.length) {
+    rows.push({ text: t.muted(' ' + i.trMissing), sel: false })
+    for (const m of missing) rows.push({ text: '      ' + t.warn('+ ' + m.key) + t.muted('   ' + m.hint), sel: true, meta: { ns: TRANSPORT_NS, key: m.key, missing: true } })
+  }
+  return rows
+}
+
+/** Un valor para una variable del cajón `transport` que todavía no existe. */
+function promptTransportValue (term, st, key) {
+  const i = L(st)
+  setInput(st, {
+    label: i.valueLabel(TRANSPORT_NS, key),
+    mask: !/^(TURN_PROVIDER|TURN_URLS|MAILBOX_(BUCKET|REGION|ENDPOINT|TTL_HOURS))$/.test(key),
+    hint: i.trHint[key] || i.valueHint,
+    onSubmit: async (value) => {
+      st.input = null
+      if (!value) { flash(st, i.valueEmpty, 'danger'); return }
+      // Privadas todas: el cajón se le sirve a quien tiene el permiso, sin aprobación aparte.
+      const r = await guard(term, st, i.savingVar, () => vc.setSecret(TRANSPORT_NS, key, value.trim(), activeId(st), false))
+      if (r.ok) { flash(st, i.varSaved(TRANSPORT_NS, key)); st.secrets = r.v }
+    },
+    onCancel: () => { st.input = null }
+  })
+}
+
+async function onKeyTransport (term, st, key) {
+  const rows = transportRows(st, term.t)
+  const sels = rows.filter((r) => r.sel).map((r) => r.meta)
+  moveSel(st, key, 'transport', sels.length)
+  const cur = sels[Math.min(st.sel.transport, sels.length - 1)]
+  const ch = key.name === 'char' ? key.ch.toLowerCase() : null
+  if (cur?.missing && (key.name === 'enter' || ch === 'n')) promptTransportValue(term, st, cur.key)
+  else if (await onVarKey(term, st, key.name === 'delete' ? 'x' : ch, cur, 'transport')) { /* hecho */ }
+  else if (key.name === 'f5') { await refreshSecrets(term, st); await refreshMembers(term, st) }
   return true
 }
 
@@ -2906,8 +3010,8 @@ async function onKeyBackupPlan (term, st, key) {
 
 // Pestañas INTERNAS de una bóveda ya elegida: se cambian con ←→. La lista de
 // bóvedas (profiles) es el nivel de arriba (se entra con Enter, no es una pestaña).
-const INNER_TABS = ['devices', 'secrets', 'passwords', 'logins', 'me']
-const tabLabel = (i, k) => ({ devices: i.tabDevices, secrets: i.tabSecrets, passwords: i.tabPasswords, logins: i.tabLogins, me: i.tabMe })[k]
+const INNER_TABS = ['devices', 'secrets', 'transport', 'passwords', 'logins', 'me']
+const tabLabel = (i, k) => ({ devices: i.tabDevices, secrets: i.tabSecrets, transport: i.tabTransport, passwords: i.tabPasswords, logins: i.tabLogins, me: i.tabMe })[k]
 
 /**
  * Las teclas que se pueden usar AHORA, no el catálogo entero. Aprobar/rechazar sin nadie
@@ -2919,6 +3023,7 @@ const helpSegs = (i, screen, st = {}) => {
     profiles: st.profiles && !(st.profiles.profiles || []).length ? i.helpProfilesEmpty : i.helpProfiles,
     devices: i.helpDevices,
     secrets: i.helpSecrets,
+    transport: i.helpTransport,
     logins: i.helpLogins,
     pairing: i.helpPairing,
     pairmode: i.helpPairMode,
@@ -2982,7 +3087,9 @@ function renderTabs (st, t, cols = Infinity) {
     const active = st.screen === k
     return active ? t.bold(t.accent('▐ ' + tabLabel(i, k) + ' ▌')) : t.muted(pad + tabLabel(i, k) + pad)
   }).join(sep) + t.muted(hint)
-  const tries = [['  ', ' ', i.tabsHint], [' ', ' ', i.tabsHint], ['', t.muted('│'), i.tabsHint]]
+  // Con seis pestañas no cabe todo en 80 columnas: lo último que se suelta es el «←→», que dice
+  // cómo se cambia; la palabra del aviso se va antes.
+  const tries = [['  ', ' ', i.tabsHint], [' ', ' ', i.tabsHint], ['', t.muted('│'), i.tabsHint], ['', t.muted('│'), '  ←→']]
   for (const [pad, sep, hint] of tries) {
     const out = bar(pad, sep, hint)
     if (widthOf(out) + 2 <= cols) return out
@@ -3108,6 +3215,7 @@ function render (term, st) {
   if (st.screen === 'profiles') body = renderList(profileRows(st, t), st.sel.profiles, contentH, cols, t, scrollRef)
   else if (st.screen === 'devices') body = renderList(deviceRows(st, t), st.sel.devices, contentH, cols, t, scrollRef)
   else if (st.screen === 'secrets') body = renderList(secretRows(st, t), st.sel.secrets, contentH, cols, t, scrollRef)
+  else if (st.screen === 'transport') body = renderList(transportRows(st, t), st.sel.transport, contentH, cols, t, scrollRef)
   else if (st.screen === 'logins') body = renderList(loginRows(st, t), st.sel.logins || 0, contentH, cols, t, scrollRef)
   else if (st.screen === 'me') body = renderList(meRows(st, t), -1, contentH, cols, t, scrollRef)
   else if (st.screen === 'caps') body = renderList(capsRows(st, t), st.sel.caps || 0, contentH, cols, t, scrollRef)
@@ -3154,6 +3262,7 @@ const LIST_SCREENS = {
   profiles: [profileRows, 'profiles'],
   devices: [deviceRows, 'devices'],
   secrets: [secretRows, 'secrets'],
+  transport: [transportRows, 'transport'],
   logins: [loginRows, 'logins'],
   me: [meRows, null],
   caps: [capsRows, 'caps'],
@@ -3333,7 +3442,7 @@ export function newSession () {
   return {
     screen: 'profiles', // se arranca en la lista de bóvedas: hay que ENTRAR a una
     lang: loadLang(), // es/en — se conmuta con `l` y se recuerda en prefs.json
-    sel: { profiles: 0, devices: 0, secrets: 0, pairmode: 0, paircaps: 0, devvars: 0, logins: 0, doors: 0, settings: 0 },
+    sel: { profiles: 0, devices: 0, secrets: 0, transport: 0, pairmode: 0, paircaps: 0, devvars: 0, logins: 0, doors: 0, settings: 0 },
     // Permisos tocados y sin guardar, por llave del aparato (ver `setCapsDraft`).
     capsDrafts: {},
     cnDrafts: {},
@@ -3447,6 +3556,7 @@ export async function handleKey (term, st, key) {
   if (st.screen === 'profiles') return onKeyProfiles(term, st, key)
   if (st.screen === 'devices') return onKeyDevices(term, st, key)
   if (st.screen === 'secrets') return onKeySecrets(term, st, key)
+  if (st.screen === 'transport') return onKeyTransport(term, st, key)
   if (st.screen === 'logins') return onKeyLogins(term, st, key)
   if (st.screen === 'me') return onKeyMe(term, st, key)
   if (st.screen === 'caps') return onKeyCaps(term, st, key)
@@ -3520,4 +3630,4 @@ export async function runTui () {
 }
 
 // Solo para pruebas headless (render sin terminal real). No usar en runtime.
-export const __test = { checkForUpdate, offerUpdate, installUpdate, render, settingsRows, onKeySettings, doorRows, onKeyDoors, pairCapsRows, onKeyPairCaps, onKeyDevices, draftChanges, saveCapsDrafts, onKeySecrets, loginRows, onKeyLogins, refreshLogins, activeLocked, autoLockedIds, autoLockWakeIn, forgetAutoLocked, autoLockMin, refreshAll, ensureUnlocked, profileRows, deviceRows, secretRows, devVarRows, meRows, capsRows, onKeyCaps, pairModeRows, pairingBody, scrollBody, fitHelp, wrapHelp, wrapWords, joinBody, onKeyJoin, promptJoin, onKeyProfiles, onInputKey, toggleLang, mergeMembersAndCerts, seguirAqui: stayHere, isUse, backupRows, backupPlanRows, onKeyBackup, onKeyBackupPlan, pwFindRows, onKeyPwFind, resetToque: () => { lastTouch = 0 } }
+export const __test = { transportState, transportRows, onKeyTransport, checkForUpdate, offerUpdate, installUpdate, render, settingsRows, onKeySettings, doorRows, onKeyDoors, pairCapsRows, onKeyPairCaps, onKeyDevices, draftChanges, saveCapsDrafts, onKeySecrets, loginRows, onKeyLogins, refreshLogins, activeLocked, autoLockedIds, autoLockWakeIn, forgetAutoLocked, autoLockMin, refreshAll, ensureUnlocked, profileRows, deviceRows, secretRows, devVarRows, meRows, capsRows, onKeyCaps, pairModeRows, pairingBody, scrollBody, fitHelp, wrapHelp, wrapWords, joinBody, onKeyJoin, promptJoin, onKeyProfiles, onInputKey, toggleLang, mergeMembersAndCerts, seguirAqui: stayHere, isUse, backupRows, backupPlanRows, onKeyBackup, onKeyBackupPlan, pwFindRows, onKeyPwFind, resetToque: () => { lastTouch = 0 } }

@@ -336,7 +336,8 @@ test('Dispositivos y Scopes muestran la barra de pestañas; Bóvedas no', () => 
   const devicesLine3 = term.last[3]
   assert.match(devicesLine3, /Dispositivos/)
   assert.match(devicesLine3, /Scopes y variables/)
-  assert.match(devicesLine3, /cambiar/)
+  // Cómo se cambia: con la palabra si cabe, y si no (seis pestañas en 80 columnas) las flechas.
+  assert.match(devicesLine3, /cambiar|←→/)
 
   V.render(term, baseState({ screen: 'secrets' }))
   assert.match(term.last[3], /Dispositivos/)
