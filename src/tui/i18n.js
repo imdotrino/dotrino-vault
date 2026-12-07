@@ -94,6 +94,8 @@ const es = {
   trIntro: 'El TURN y el buzón de tu cuenta: con ellos tus aparatos se mandan archivos fuera de tu red. Sin ellos van directo o por el proxio, hasta 768 KB.',
   trTurn: 'TURN',
   trMailbox: 'Buzón',
+  trTunnel: 'Servidor propio',
+  trTunnelNote: 'Con TUNNEL_PROVIDER, una bóveda o un terminal en un PC sirve sus archivos grandes por un túnel, sin bucket.',
   trState: { ok: 'configurado', partial: 'incompleto: faltan variables (abajo)', none: 'sin configurar' },
   trWho: 'Lo reciben todos los aparatos de tu cuenta.',
   trMissing: 'Falta (Enter para ponerla):',
@@ -108,7 +110,9 @@ const es = {
     MAILBOX_SECRET_ACCESS_KEY: 'buzón: la llave secreta',
     MAILBOX_REGION: 'buzón, opcional: región (us-east-1)',
     MAILBOX_ENDPOINT: 'buzón, opcional: https://… si no es AWS',
-    MAILBOX_TTL_HOURS: 'buzón, opcional: horas que duran los enlaces (1-168)'
+    MAILBOX_TTL_HOURS: 'buzón, opcional: horas que duran los enlaces (1-168)',
+    TUNNEL_PROVIDER: 'servidor propio: cloudflare (gratis, sin cuenta) o ngrok',
+    NGROK_AUTHTOKEN: 'solo con ngrok: tu authtoken'
   },
   helpTransport: ['←→ pestaña', '↑↓', 'Enter poner lo que falta', 'v ver valor', 'r renombrar', 'x quitar', 'F5 refrescar', 'Esc bóvedas', 'l English', 'q salir'],
   // PERMISOS de un dispositivo (§9.1: se dice el beneficio, no el scope del cert).
@@ -732,6 +736,8 @@ const en = {
   trIntro: 'Your account TURN and mailbox: with them your devices send files outside your network. Without them they go direct or through the proxy, up to 768 KB.',
   trTurn: 'TURN',
   trMailbox: 'Mailbox',
+  trTunnel: 'Own server',
+  trTunnelNote: 'With TUNNEL_PROVIDER, a vault or a terminal on a PC serves its large files through a tunnel, with no bucket.',
   trState: { ok: 'configured', partial: 'incomplete: variables missing (below)', none: 'not configured' },
   trWho: 'Every device on your account gets it.',
   trMissing: 'Missing (Enter to set it):',
@@ -746,7 +752,9 @@ const en = {
     MAILBOX_SECRET_ACCESS_KEY: 'mailbox: secret access key',
     MAILBOX_REGION: 'mailbox, optional: region (us-east-1)',
     MAILBOX_ENDPOINT: 'mailbox, optional: https://… if not AWS',
-    MAILBOX_TTL_HOURS: 'mailbox, optional: hours links last (1-168)'
+    MAILBOX_TTL_HOURS: 'mailbox, optional: hours links last (1-168)',
+    TUNNEL_PROVIDER: 'own server: cloudflare (free, no account) or ngrok',
+    NGROK_AUTHTOKEN: 'ngrok only: your authtoken'
   },
   helpTransport: ['←→ tab', '↑↓', 'Enter set what is missing', 'v show value', 'r rename', 'x remove', 'F5 refresh', 'Esc vaults', 'l Español', 'q quit'],
   titleCaps: 'Device permissions',

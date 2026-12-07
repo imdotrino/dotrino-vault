@@ -13,10 +13,20 @@ const st = (vars = [], members = []) => ({ lang: 'es', screen: 'transport', sel:
 const text = (rows) => rows.map((r) => r.text).join('\n')
 
 test('el estado sale de los nombres: sin nada, a medias y completo', () => {
-  assert.deepEqual(V.transportState([]), { turn: 'none', mailbox: 'none' })
-  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_KEY_ID']), { turn: 'partial', mailbox: 'none' })
-  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_KEY_ID', 'TURN_KEY_API_TOKEN']), { turn: 'ok', mailbox: 'none' })
-  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_URLS', 'TURN_SECRET', 'MAILBOX_BUCKET', 'MAILBOX_ACCESS_KEY_ID', 'MAILBOX_SECRET_ACCESS_KEY']), { turn: 'ok', mailbox: 'ok' })
+  assert.deepEqual(V.transportState([]), { turn: 'none', mailbox: 'none', tunnel: 'none' })
+  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_KEY_ID']), { turn: 'partial', mailbox: 'none', tunnel: 'none' })
+  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_KEY_ID', 'TURN_KEY_API_TOKEN']), { turn: 'ok', mailbox: 'none', tunnel: 'none' })
+  assert.deepEqual(V.transportState(['TURN_PROVIDER', 'TURN_URLS', 'TURN_SECRET', 'MAILBOX_BUCKET', 'MAILBOX_ACCESS_KEY_ID', 'MAILBOX_SECRET_ACCESS_KEY']), { turn: 'ok', mailbox: 'ok', tunnel: 'none' })
+  assert.deepEqual(V.transportState(['TUNNEL_PROVIDER']), { turn: 'none', mailbox: 'none', tunnel: 'ok' })
+})
+
+test('el servidor propio: se ofrece TUNNEL_PROVIDER y se enseña su estado', () => {
+  const none = V.transportRows(st(), t)
+  assert.ok(none.some((r) => r.meta?.missing && r.meta.key === 'TUNNEL_PROVIDER'))
+  assert.match(text(none), /Servidor propio: sin configurar/)
+  const on = V.transportRows(st(['TUNNEL_PROVIDER']), t)
+  assert.match(text(on), /Servidor propio: configurado/)
+  assert.ok(!on.some((r) => r.meta?.missing && r.meta.key === 'TUNNEL_PROVIDER'))
 })
 
 test('sin cajón: lo dice, dice que lo recibe todo aparato y ofrece lo que falta', () => {

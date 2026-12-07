@@ -2267,7 +2267,10 @@ function transportState (keys) {
   const co = TRANSPORT_SETS.coturn.every(has)
   const turn = cf || co ? 'ok' : (has('TURN_PROVIDER') || turnKeys.some(has) ? 'partial' : 'none')
   const mb = MAILBOX_REQUIRED.every(has) ? 'ok' : (TRANSPORT_SETS.mailbox.some(has) ? 'partial' : 'none')
-  return { turn, mailbox: mb }
+  // EL SERVIDOR PROPIO (remote-agent, ephemeral.js): basta TUNNEL_PROVIDER; con ngrok, además
+  // su token, que aquí no se puede saber sin abrir el valor.
+  const tunnel = has('TUNNEL_PROVIDER') ? 'ok' : (has('NGROK_AUTHTOKEN') ? 'partial' : 'none')
+  return { turn, mailbox: mb, tunnel }
 }
 
 function transportRows (st, t) {
@@ -2280,7 +2283,9 @@ function transportRows (st, t) {
     { text: t.muted(' ' + i.trIntro), sel: false },
     { text: '', sel: false },
     { text: line(i.trTurn, state.turn), sel: false },
-    { text: line(i.trMailbox, state.mailbox), sel: false }
+    { text: line(i.trMailbox, state.mailbox), sel: false },
+    { text: line(i.trTunnel, state.tunnel), sel: false },
+    { text: t.muted(' ' + i.trTunnelNote), sel: false }
   ]
   // QUIÉN LO RECIBE: todo aparato de la cuenta, sin permiso aparte (dueño, 2026-12-07).
   rows.push({ text: t.muted(' ' + i.trWho), sel: false })
@@ -2297,6 +2302,7 @@ function transportRows (st, t) {
   const started = keys.includes('TURN_URLS') || keys.includes('TURN_SECRET') ? ['coturn'] : keys.includes('TURN_KEY_ID') || keys.includes('TURN_KEY_API_TOKEN') ? ['cloudflare'] : ['cloudflare', 'coturn']
   if (state.turn !== 'ok') for (const set of started) for (const k of TRANSPORT_SETS[set]) add(k, i.trHint[k] || set)
   if (state.mailbox !== 'ok') for (const k of TRANSPORT_SETS.mailbox) add(k, i.trHint[k] || '')
+  for (const k of ['TUNNEL_PROVIDER', 'NGROK_AUTHTOKEN']) add(k, i.trHint[k] || '')
   if (missing.length) {
     rows.push({ text: t.muted(' ' + i.trMissing), sel: false })
     for (const m of missing) rows.push({ text: '      ' + t.warn('+ ' + m.key) + t.muted('   ' + m.hint), sel: true, meta: { ns: TRANSPORT_NS, key: m.key, missing: true } })
@@ -2309,7 +2315,7 @@ function promptTransportValue (term, st, key) {
   const i = L(st)
   setInput(st, {
     label: i.valueLabel(TRANSPORT_NS, key),
-    mask: !/^(TURN_PROVIDER|TURN_URLS|MAILBOX_(BUCKET|REGION|ENDPOINT|TTL_HOURS))$/.test(key),
+    mask: !/^(TURN_PROVIDER|TUNNEL_PROVIDER|TURN_URLS|MAILBOX_(BUCKET|REGION|ENDPOINT|TTL_HOURS))$/.test(key),
     hint: i.trHint[key] || i.valueHint,
     onSubmit: async (value) => {
       st.input = null
