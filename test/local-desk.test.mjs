@@ -82,7 +82,7 @@ test('ningún handler decide nada por el canal de entrada', async () => {
  * funciona.
  */
 test('con el directorio abierto a otros, el mostrador local no se abre', async () => {
-  const fuente = fs.readFileSync(new URL('../src/platform.js', import.meta.url), 'utf8')
+  const fuente = fs.readFileSync(new URL('../lib/src/node/platform.js', import.meta.url), 'utf8')
   const i = fuente.indexOf('function openLocalDesk (')
   assert.notEqual(i, -1)
   const cuerpo = fuente.slice(i, i + 3000)

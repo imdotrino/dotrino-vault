@@ -37,6 +37,27 @@ del núcleo: `passwordsNeedApproval`, `approvePasswordRequest`), `legacyLogins`,
 `startDeviceVault(identity, opts)` (el mostrador anterior, la mitad del protocolo) se
 conserva solo para `dotrino-passmanager serve` y desaparecerá.
 
+## La bóveda en Node (`@dotrino/vault/node`, 0.126.0)
+
+El mismo núcleo con la plataforma de Node: disco cifrado en reposo con la llave de la máquina,
+mostrador local por socket de archivo, red local y Bluetooth. Lo usa el demonio (`vaultd`) y
+cualquier agente que sea **la bóveda de su propio perfil** (`dotrino-remote-agent/docs/perfil-propio.md`):
+el emparejamiento es el de siempre, solo cambia quién hace de bóveda.
+
+```js
+import { startNodeVault } from '@dotrino/vault/node'
+
+const vault = await startNodeVault({
+  dir: '/ruta/del/perfil',        // un directorio por perfil
+  product: 'terminal-agent',      // obligatorios: quién corre la bóveda
+  version: '0.63.0',
+  onEnrollChallenge: ({ deviceId }) => pedirCodigo(deviceId)
+})
+```
+
+También exporta `nodePlatform(dir, { product, version })`, `nodeDisk`, `installNodeGlobals`,
+`fileLocalStorage` y las funciones de `keyowner` (`assertKeyOwnsDir`, `keyOwnerOf`, `keyDirName`).
+
 ## Credenciales del vault en vez del `.env` (Node)
 
 La cara "dotenv" del paquete: **cualquier proyecto Node** jala sus credenciales del
