@@ -2081,10 +2081,10 @@ test('desatendido: se lleva las claves sin pedir, el aprobador recibe «delivere
   } finally { vault.client.sendByPubkey = orig }
 })
 
-// EL CAJÓN `transport` (dueño, 2026-12-06): se envuelve a los aparatos con el permiso
-// `transport`, que lo piden por el mismo camino que un servicio pide el suyo. Sin el permiso,
-// ni se le sirve ni tiene envoltura.
-test('transport: el cajón se le sirve al aparato con el permiso, y a nadie más', async () => {
+// EL CAJÓN `transport` (dueño, 2026-12-07): lo recibe TODO aparato de la cuenta, sin permiso, y lo
+// decide el acta. El certificado no tiene que llevar su scope: los emitidos antes no lo llevan, y
+// renovarlos pide la bóveda abierta.
+test('transport: el cajón se le sirve a todo aparato de la cuenta, aunque su certificado no lleve el scope', async () => {
   const { enrollWithVault, fetchSecrets } = await import('../lib/src/service.js')
   const alta = async (label) => {
     const { qr } = await vault.startPairing({ scope: ['vault:sign'], label, ttlMs: 60000 })
@@ -2093,20 +2093,18 @@ test('transport: el cajón se le sirve al aparato con el permiso, y a nadie más
     await permiso
     return link
   }
-  const con = await alta('telefono con transporte')
-  const sin = await alta('telefono sin transporte')
-  const m = (await vault.identity.profileActa()).acta.members.find((x) => x.pub === con.device.publickey)
-  await vault.setCaps(con.device.publickey, [...new Set([...m.caps, 'transport'])])
+  const uno = await alta('telefono uno')
+  const dos = await alta('telefono dos')
 
   await vault.setSecret('transport', 'TURN_PROVIDER', 'coturn')
   await vault.setSecret('transport', 'TURN_URLS', 'turn:t.example.com:3478')
   await vault.setSecret('transport', 'TURN_SECRET', 's3cret')
 
   const pide = (link) => fetchSecrets({ ns: 'transport', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc })
-  assert.deepEqual(await pide(con), { TURN_PROVIDER: 'coturn', TURN_URLS: 'turn:t.example.com:3478', TURN_SECRET: 's3cret' })
-  await assert.rejects(pide(sin), /unauthorized/)
-
-  // Quitarle el permiso le corta el cajón.
-  await vault.setCaps(con.device.publickey, m.caps)
-  await assert.rejects(pide(con), /unauthorized/)
+  const esperado = { TURN_PROVIDER: 'coturn', TURN_URLS: 'turn:t.example.com:3478', TURN_SECRET: 's3cret' }
+  assert.deepEqual(await pide(uno), esperado)
+  assert.deepEqual(await pide(dos), esperado)
+  // Otro cajón sigue pidiendo el scope y el cn: el de transporte no abre nada más.
+  await vault.setSecret('proxy', 'X', '1')
+  await assert.rejects(fetchSecrets({ ns: 'proxy', proxyUrl, masterPubkey: uno.iss, device: uno.device, cert: uno.cert, enc: uno.enc }), /unauthorized/)
 })

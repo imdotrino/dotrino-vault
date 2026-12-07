@@ -700,7 +700,7 @@ function pairModeRows (st, t) {
  * esté nombrado se añade al final: un permiso puede salir en mal sitio, nunca desaparecer.
  * `test/tui-permissions.test.mjs` exige además que todos tengan nombre en los dos idiomas.
  */
-const ORDER = ['sign', 'store', 'read', 'admin', 'approve', 'passwords', 'terminal', 'desktop', 'transport', 'sealer', 'unattended', 'replica']
+const ORDER = ['sign', 'store', 'read', 'admin', 'approve', 'passwords', 'terminal', 'desktop', 'sealer', 'unattended', 'replica']
 const CAPS_ORDER = [...ORDER.filter((c) => DEVICE_CAPS.includes(c)),
   ...DEVICE_CAPS.filter((c) => !ORDER.includes(c))]
 
@@ -2282,10 +2282,8 @@ function transportRows (st, t) {
     { text: line(i.trTurn, state.turn), sel: false },
     { text: line(i.trMailbox, state.mailbox), sel: false }
   ]
-  // QUIÉN LO RECIBE: el cajón solo se envuelve a los aparatos con el permiso `transport`. Sin
-  // ninguno, configurar el TURN no le sirve a nadie, y eso se dice aquí y no en otra pestaña.
-  const who = (st.members || []).filter((m) => (m.caps || []).includes('transport'))
-  rows.push({ text: (who.length ? t.ok : t.warn)(' ' + (who.length ? i.trWho(who.map((m) => deviceIdOf(st, m.pub)).join(', ')) : i.trNobody)), sel: false })
+  // QUIÉN LO RECIBE: todo aparato de la cuenta, sin permiso aparte (dueño, 2026-12-07).
+  rows.push({ text: t.muted(' ' + i.trWho), sel: false })
   rows.push({ text: '', sel: false })
   if (vars.length) {
     rows.push({ text: t.accent(' ▸ ' + TRANSPORT_NS) + t.muted(i.scopeOf(TRANSPORT_NS)), sel: false })

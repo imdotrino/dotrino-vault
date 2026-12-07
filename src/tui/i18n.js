@@ -95,8 +95,7 @@ const es = {
   trTurn: 'TURN',
   trMailbox: 'Buzón',
   trState: { ok: 'configurado', partial: 'incompleto: faltan variables (abajo)', none: 'sin configurar' },
-  trWho: (ids) => `Lo reciben los aparatos con el permiso transport: ${ids}`,
-  trNobody: 'Ningún aparato tiene el permiso transport: dáselo en Dispositivos (tecla c), o nadie lo recibe.',
+  trWho: 'Lo reciben todos los aparatos de tu cuenta.',
   trMissing: 'Falta (Enter para ponerla):',
   trHint: {
     TURN_PROVIDER: 'cloudflare o coturn',
@@ -159,8 +158,7 @@ const es = {
     unattended: 'unattended',
     replica: 'replica',
     terminal: 'terminal',
-    desktop: 'desktop',
-    transport: 'transport'
+    desktop: 'desktop'
   },
   // CADA PISTA SE SOSTIENE SOLA. Antes colgaban del título —«hacerlo desde ese aparato»
   // continuaba a «Conectar y quitar dispositivos»—; ahora el título es la palabra que se
@@ -184,7 +182,6 @@ const es = {
     replica: 'repartir los sobres que esta bóveda ya firmó, tal como salieron: no puede abrirlos ni cambiar nada. Solo sirve en otra máquina',
     terminal: 'abrir consolas en tus máquinas con Dotrino Terminal',
     desktop: 'usar el escritorio de tus máquinas con Dotrino Remote Desktop',
-    transport: 'recibir el TURN y el buzón de tu cuenta (cajón «transport»), para enviar archivos fuera de tu red'
   },
   confirmAdmin: (id) => `¿Dejar que ${id} conecte y quite dispositivos sin venir aquí?`,
   capGiven: (n) => `Concedido: ${n}`,
@@ -736,8 +733,7 @@ const en = {
   trTurn: 'TURN',
   trMailbox: 'Mailbox',
   trState: { ok: 'configured', partial: 'incomplete: variables missing (below)', none: 'not configured' },
-  trWho: (ids) => `Devices with the transport permission get it: ${ids}`,
-  trNobody: 'No device has the transport permission: give it in Devices (key c), or nobody gets it.',
+  trWho: 'Every device on your account gets it.',
   trMissing: 'Missing (Enter to set it):',
   trHint: {
     TURN_PROVIDER: 'cloudflare or coturn',
@@ -792,8 +788,7 @@ const en = {
     unattended: 'unattended',
     replica: 'replica',
     terminal: 'terminal',
-    desktop: 'desktop',
-    transport: 'transport'
+    desktop: 'desktop'
   },
   // Cada pista se sostiene sola: el título es la palabra, no una frase que continuar.
   capHint: {
@@ -808,7 +803,6 @@ const en = {
     replica: 'hand out the envelopes this vault already signed, exactly as they left: it cannot open them or change anything. Only useful on another machine',
     terminal: 'open consoles on your machines with Dotrino Terminal',
     desktop: 'use the desktop of your machines with Dotrino Remote Desktop',
-    transport: 'get your account TURN and mailbox (the «transport» drawer), to send files outside your network'
   },
   confirmAdmin: (id) => `Let ${id} connect and remove devices without coming here?`,
   capGiven: (n) => `Granted: ${n}`,

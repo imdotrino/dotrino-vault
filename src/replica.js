@@ -26,7 +26,7 @@ import os from 'node:os'
 import { WebSocketProxyClient, makeEncKeypair, exportEncPrivate, importEncPrivate, isEncPub } from '@dotrino/proxy-client'
 import { signWithDevice, verifyDeviceSig, verifyChain, pubkeyId, keyLabel } from '@dotrino/identity/capabilities'
 import { verifyActa, memberCan, memberCanReadSecrets, sealKeyAt, sealersOf } from '@dotrino/identity/acta'
-import { MSG, secretsScope, isValidSecretsNs, unsealedRequestsAllowed, UNSEALED_REQUESTS_UNTIL_TEXT } from '../lib/src/protocol.js'
+import { MSG, drawerChainScope, isValidSecretsNs, unsealedRequestsAllowed, UNSEALED_REQUESTS_UNTIL_TEXT } from '../lib/src/protocol.js'
 import { FRESH_WINDOW_MS } from '../lib/src/enroll.js'
 import { seal } from '../lib/src/sealed.js'
 import { atRestFor } from './atrest.js'
@@ -294,7 +294,7 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
       data: p.data,
       signature: p.signature,
       cert: p.cert,
-      expectedScope: secretsScope(ns),
+      expectedScope: drawerChainScope(ns),
       actaSeq: acta.seq,
       sealers: sealersOf(acta)
     })

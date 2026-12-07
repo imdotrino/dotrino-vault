@@ -76,13 +76,11 @@ test('ninguna capacidad de miembro concede firmar el TRANSPORTE', () => {
   // `terminal` y `desktop` entraron el 2026-11-16 (abrir consolas y usar el escritorio de tus
   // máquinas: los mira el agente, no firman el transporte).
   //
-  // `transport` entró el 2026-12-06 y va en la columna de MIEMBRO, no en la de firmar: es
-  // RECIBIR el cajón `transport` (el TURN y el buzón del perfil), con envoltura a su `encPub`
-  // como cualquier cajón. No firma ninguna respuesta. El nombre se parece y por eso se dice
-  // aquí: lo que esta prueba prohíbe es una capacidad que conceda firmar con la `sealPub`.
+  // `transport` fue permiso del 2026-12-06 al 07 (recibir el cajón del TURN y el buzón); ahora
+  // ese cajón va a todo aparato sin permiso, y la palabra no es una capacidad.
   assert.deepEqual([...CAPS].sort(),
-    ['admin', 'approve', 'desktop', 'passwords', 'read', 'replica', 'sealer', 'sign', 'store', 'terminal', 'transport', 'unattended'])
-  assert.notEqual(capScope('transport'), 'vault:sign', '`transport` recibe un cajón; no firma')
+    ['admin', 'approve', 'desktop', 'passwords', 'read', 'replica', 'sealer', 'sign', 'store', 'terminal', 'unattended'])
+  assert.equal(capScope('transport'), null, '`transport` no es un permiso')
   for (const c of ['seal', 'serve']) {
     assert.ok(!CAPS.includes(c), `«${c}» no puede ser una capacidad de miembro: firmar el transporte no es leer`)
   }
