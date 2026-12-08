@@ -53,11 +53,20 @@ test('el alta solo pasa con un emparejamiento abierto', async () => {
   assert.equal((await gate.admit('t', { type: MSG.HELLO, sn: 'x' })).ok, true)
 })
 
-test('el aviso de otra bóveda pasa solo si lo selló un miembro', async () => {
+test('el aviso de otra bóveda pasa aunque lo selle una selladora que mi acta no conoce, con freno', async () => {
   const yo = await key()
-  const gate = createGate({ MSG, acta: async () => ({ members: [{ pub: yo.pub }] }), pairing: () => false })
+  let t = 0
+  const limiter = makeLimiter({ perKey: 2, global: 5, windowMs: 1000, now: () => t })
+  const gate = createGate({ MSG, acta: async () => ({ members: [{ pub: yo.pub }] }), pairing: () => false, limiter })
   assert.equal((await gate.admit('t', { type: MSG.ADMIN_EVENT, acta: { sealedBy: yo.pub } })).ok, true)
+  // La atrasada: entre su acta y la nueva cambió quién sella.
+  assert.equal((await gate.admit('t', { type: MSG.ADMIN_EVENT, acta: { sealedBy: 'otra' } })).ok, true)
+  assert.equal((await gate.admit('t', { type: MSG.ADMIN_EVENT, acta: { sealedBy: 'otra' } })).ok, true)
   assert.equal((await gate.admit('t', { type: MSG.ADMIN_EVENT, acta: { sealedBy: 'otra' } })).ok, false)
+  // Sin selladora no hay aviso.
+  assert.equal((await gate.admit('u', { type: MSG.ADMIN_EVENT, acta: {} })).ok, false)
+  t = 1000
+  assert.equal((await gate.admit('t', { type: MSG.ADMIN_EVENT, acta: { sealedBy: 'otra' } })).ok, true)
 })
 
 test('entrar con contraseña: pasa sin ser miembro, con freno por conexión y global', async () => {
