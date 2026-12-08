@@ -501,11 +501,17 @@ async function arrancar () {
     }
 
     sealing = identitySealing(identity)
+    // LA ESCALERA COMPLETA (CLAUDE.md, regla dura 2026-12-08): WebRTC encendido, y solo
+    // negocia canal directo un MIEMBRO del acta (esta pestaña guarda llaves).
+    const memberPubs = ((await identity.profileMembers())?.members || []).map((m) => m.pub)
     const client = new WebSocketProxyClient({
       url: proxyUrl(),
-      enableWebRTC: false,
       requireSealed: true,
       sealing,
+      acceptDirectFrom: (token) => {
+        const pk = client.pubkeyOfToken(token)
+        return !!pk && memberPubs.some((p) => samePubkey(p, pk))
+      },
     })
     await client.connect()
     // SE IDENTIFICA CON LA LLAVE DEL ACTA, no con la del cliente del proxio.

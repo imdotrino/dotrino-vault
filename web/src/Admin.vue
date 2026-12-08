@@ -137,7 +137,7 @@ onMounted(async () => {
   })))
   try {
     const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
-    probe = markRaw(new WebSocketProxyClient({ url: l.proxy, enableWebRTC: false, autoReconnect: true }))
+    probe = markRaw(new WebSocketProxyClient({ url: l.proxy, autoReconnect: true, acceptDirectFrom: () => false }))
     await probe.connect()
   } catch (e) { notice.value = { kind: 'error', text: errorText(e) }; return }
   const found = await probeAgents(probe, agents.value.map((a) => a.sub))
