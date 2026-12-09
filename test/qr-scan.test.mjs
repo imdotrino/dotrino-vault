@@ -15,7 +15,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { inviteUrl, parseInvite } from '../lib/src/invite.js'
-import qrcodeMod from '../vendor/qrcode-generator.cjs'
+import qrcodeMod from '../lib/src/vendor/qrcode-generator.cjs'
 
 const qrcode = typeof qrcodeMod === 'function' ? qrcodeMod : qrcodeMod.default
 const require = createRequire(import.meta.url)
