@@ -36,6 +36,6 @@
     "coverage",
     "**/*.test.*",
     "**/*.spec.*",
-    "vendor/**"
+    "**/vendor/**"
   ]
 }

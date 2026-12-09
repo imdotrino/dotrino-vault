@@ -56,7 +56,19 @@ const vault = await startNodeVault({
 ```
 
 También exporta `nodePlatform(dir, { product, version })`, `nodeDisk`, `installNodeGlobals`,
-`fileLocalStorage` y las funciones de `keyowner` (`assertKeyOwnsDir`, `keyOwnerOf`, `keyDirName`).
+`fileLocalStorage`, `takeLock` (una bóveda por directorio) y las funciones de `keyowner`
+(`assertKeyOwnsDir`, `keyOwnerOf`, `keyDirName`).
+
+**El gestor de perfiles de `vaultd`** (0.129.0): `startVaultManager({ root, product, version, proxyUrl })`
+y `openProfiles(root)`. Contraseña y puertas del perfil, la maestra sellada con ella y abrir y cerrar
+la consola: lo mismo que el demonio, para que un agente con perfil propio no lo reimplemente. Lo usa
+`@dotrino/remote-agent/own-profile`.
+
+## El QR en la terminal (`@dotrino/vault/terminal-qr`, 0.129.0)
+
+`qrToString(texto)` devuelve el QR listo para imprimir, negro sobre blanco con su margen,
+independiente del tema del terminal. El codificador va vendorizado (`src/vendor/`): nada se carga
+de fuera. Lo usan `vaultd` y el agente que pinta su invitación (`dotrino-terminal pair`).
 
 ## Credenciales del vault en vez del `.env` (Node)
 
