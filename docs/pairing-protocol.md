@@ -187,8 +187,16 @@ bóveda antes de elegir.
 | Pestaña, iframe, extensión | no | no |
 
 **No se abre ningún puerto.** mDNS es un anuncio UDP multicast. En BLE, la invitación
-(~100 bytes) se lee de una característica GATT de solo lectura. El ENROLL va por el
-transporte de siempre (socket local → WebRTC → proxio), que en la misma red sale directo.
+(~100 bytes) se lee de una característica GATT de solo lectura.
+
+**En la red local el alta no pasa por el proxio** (dueño, 2026-12-09: *«emparejado local no debe
+llegar nunca al proxy, sino si cae el proxy nunca se podría ni emparejar»*; vault 0.130.0,
+proxy-client 0.60.0). Al anunciar la invitación, la bóveda abre el canal de esa invitación
+(`openLocalPairing(sn, 'host')`, UDP con la llave sacada del `sn`). `enrollWithVault` busca a la
+bóveda ahí 1,5 s, y si la encuentra, el hello, el ENROLL, el reto y el certificado van por ese
+canal. Si no, por el proxio como siempre. Sin proxio la bóveda sigue arrancando y sirviendo, y
+vuelve a marcar. Lo prueba `dotrino-test` (`smoke:lan-pairing`, con el proxio en una dirección
+que no existe). Falta lo mismo en las apps nativas.
 
 **La red local y el Bluetooth son ambiente seguro** (dueño, 2026-10-23). Por eso la bóveda
 sí anuncia ahí su invitación, aunque por internet nunca manda invitaciones ni recibe el
