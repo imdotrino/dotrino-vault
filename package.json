@@ -1,6 +1,6 @@
 {
   "name": "@dotrino/vaultd",
-  "version": "0.206.3",
+  "version": "0.207.0",
   "type": "module",
   "description": "Certificador personal de Dotrino: daemon headless que custodia la clave maestra y delega capacidades a tus dispositivos por el proxy. Tu CA propia.",
   "bin": {
@@ -20,13 +20,13 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@dotrino/compat": "0.5.0",
-    "@dotrino/identity": "0.144.0",
-    "@dotrino/opaque": "0.1.0",
-    "@dotrino/passmanager": "0.19.1",
+    "@dotrino/compat": "0.5.1",
+    "@dotrino/identity": "0.146.1",
+    "@dotrino/opaque": "0.1.1",
+    "@dotrino/passmanager": "0.19.2",
     "@dotrino/proxy-client": "^0.62.4",
-    "@dotrino/roadmap": "0.4.89",
-    "@dotrino/store": "0.13.0",
+    "@dotrino/roadmap": "0.4.104",
+    "@dotrino/store": "0.15.1",
     "@dotrino/update": "0.17.0",
     "@dotrino/vault": "file:./lib",
     "sigstore": "5.0.0",
