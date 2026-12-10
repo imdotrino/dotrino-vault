@@ -24,7 +24,7 @@
     "@dotrino/identity": "0.144.0",
     "@dotrino/opaque": "0.1.0",
     "@dotrino/passmanager": "0.19.1",
-    "@dotrino/proxy-client": "^0.61.1",
+    "@dotrino/proxy-client": "^0.62.4",
     "@dotrino/roadmap": "0.4.89",
     "@dotrino/store": "0.13.0",
     "@dotrino/update": "0.17.0",

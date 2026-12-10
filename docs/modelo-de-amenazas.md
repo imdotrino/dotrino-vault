@@ -132,7 +132,7 @@ cierre de verdad es el **oráculo de frescura**, diferido (§4.3 de `acta-de-per
 ## 2.bis La puerta: la bóveda solo atiende al acta (dueño, 2026-10-22)
 
 Antes de hacer nada con un mensaje, la bóveda mira quién lo manda (`lib/src/core/gate.js`, en
-`onMessage`, el router por el que pasan el proxio, el mostrador local y el canal directo):
+`onMessage`, el router por el que pasan el proxio, el socket de esta máquina y el canal directo):
 
 | Mensaje | Pasa si |
 |---|---|

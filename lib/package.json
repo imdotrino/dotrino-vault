@@ -78,7 +78,7 @@
   ],
   "peerDependencies": {
     "@dotrino/identity": ">=0.144.0",
-    "@dotrino/proxy-client": ">=0.61.1",
+    "@dotrino/proxy-client": ">=0.62.4",
     "@dotrino/store": ">=0.13.0"
   },
   "license": "MIT",

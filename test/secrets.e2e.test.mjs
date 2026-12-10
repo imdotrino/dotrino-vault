@@ -1266,7 +1266,7 @@ test('aparato con approval: pide en cada petición, el aparato con `approve` fir
   const agent = await enrollWithVault({ qr: inv1.qr, label: 'claude', onCode: ({ code }) => { permAgent = aprobarYPermitir(code) } })
   await permAgent
   await vault.setSecret('claude', 'DEEPSEEK_API_KEY', 'sk-1')
-  const args = { ns: 'claude', proxyUrl, masterPubkey: vault.master, device: agent.device, cert: agent.cert, enc: agent.enc }
+  const args = { ns: 'claude', proxyUrl, masterPubkey: vault.master, device: agent.device, cert: agent.cert, enc: agent.enc, acta: agent.acta }
   // CON el permiso `unattended` (se lo puso el arnés al aprobarlo): entrega directa.
   assert.equal(await vault.needsApproval(agent.device.publickey), false)
   assert.deepEqual(await fetchSecrets({ ...args, timeoutMs: 5000 }), { DEEPSEEK_API_KEY: 'sk-1' })

@@ -40,7 +40,7 @@ conserva solo para `dotrino-passmanager serve` y desaparecerá.
 ## La bóveda en Node (`@dotrino/vault/node`, 0.126.0)
 
 El mismo núcleo con la plataforma de Node: disco cifrado en reposo con la llave de la máquina,
-mostrador local por socket de archivo, red local y Bluetooth. Lo usa el demonio (`vaultd`) y
+socket de esta máquina (el del pilar), red local y Bluetooth. Lo usa el demonio (`vaultd`) y
 cualquier agente que sea **la bóveda de su propio perfil** (`dotrino-remote-agent/docs/perfil-propio.md`):
 el emparejamiento es el de siempre, solo cambia quién hace de bóveda.
 
@@ -170,7 +170,7 @@ creerle nada aparte.
 
 Dos límites que se dicen y no se esconden:
 
-- **Solo viaja por el mostrador local.** El pedido de secretos va firmado pero en claro
+- **Solo viaja por el socket de esta máquina.** El pedido de secretos va firmado pero en claro
   (CONVENCIONES §4.1), así que mandar el `argv` y el `cwd` por el proxio le enseñaría a quien
   lo opere las rutas de tu disco. Desde otra máquina el pedido no lleva comando — y sin
   comando no hay concesión: ese pide aprobación cada vez.

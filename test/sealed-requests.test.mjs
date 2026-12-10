@@ -41,9 +41,9 @@ before(async () => {
   proxy = require(proxyServerPath)
   proxyUrl = `ws://127.0.0.1:${await proxy.start(0)}`
   const { startVault } = await import('../src/vault.js')
-  // Sin mostrador local: el servicio de la prueba vive en este mismo proceso y, con él,
-  // saldría por el socket de esta máquina, que no toca la red. Aquí interesa el proxio.
-  vault = await startVault({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'vault-sealed-')), proxyUrl, platform: { openLocalDesk: null }, log: (...a) => logs.push(a.join(' ')) })
+  // Sin el socket de esta máquina: el servicio de la prueba vive en este mismo proceso y, con él,
+  // saldría por ahí, que no toca la red. Aquí interesa el proxio.
+  vault = await startVault({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'vault-sealed-')), proxyUrl, platform: { local: false }, log: (...a) => logs.push(a.join(' ')) })
 })
 
 after(async () => {

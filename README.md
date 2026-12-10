@@ -912,7 +912,7 @@ de cualquier otra cosa de esa máquina. Dos cosas que conviene tener claras:
   es el usuario, no el proceso; esto es para decidir mirando y para dejar rastro.
 - **Va cifrado hasta el teléfono.** El comando y la carpeta son del dueño y el camino es el
   proxio, que no cifra (CONVENCIONES §4.1): viajan sellados a la llave de cifrado del aparato
-  que aprueba. Por eso `dotrino-env` **solo lo manda por el mostrador local** — mandarlo por
+  que aprueba. Por eso `dotrino-env` **solo lo manda por el socket de esta máquina** — mandarlo por
   el proxio enseñaría las rutas del disco a quien lo opere.
 
 **Aprobar vale una hora, y se renueva con cada uso.** Ese mismo comando desde esa misma

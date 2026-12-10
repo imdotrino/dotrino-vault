@@ -21,7 +21,7 @@ El núcleo recibe todo lo que depende de dónde corre en una **plataforma**:
 | Plataforma | `src/platform.js` | `lib/src/browser.js` (`startBrowserVault`) | la misma, desde `extension/src/logins.js` |
 | Disco | archivos 0600 cifrados con la llave de la máquina (`src/disk.js`) | IndexedDB cifrado con una llave AES no extraíble, uno por perfil (`lib/src/core/browserDisk.js`) | igual que la pestaña |
 | Identidad | `Identity` sobre su directorio, maestra sellada con la contraseña | el core del iframe, envuelto con `IdentityFacade` | el core del service worker, por mensaje (ninguna llave privada cruza) |
-| `/proc` y mostrador local | sí | no: lo declarado se queda como declarado | no |
+| `/proc` y socket de esta máquina | sí | no: lo declarado se queda como declarado | no |
 | OPAQUE | el del paquete | el del paquete | inyectado desde la página sandbox (su CSP no deja WASM) |
 | Contraseñas | el núcleo las atiende | el núcleo las atiende | las atiende el worker (único escritor de su almacén) con la **política del núcleo** |
 
@@ -93,7 +93,7 @@ Limitaciones de contexto, no olvidos:
   pero no cifra la maestra con la contraseña. Por eso el núcleo del navegador arranca con
   `hasPassword: false` y lo dice en el registro: la copia de recuperación de los cajones se
   cierra con la llave del almacén del navegador.
-- **El mostrador local por socket** y la lectura de `/proc` no existen en el navegador: un
+- **El socket de esta máquina** y la lectura de `/proc` no existen en el navegador: un
   servicio de la misma máquina llega por el proxio y lo que declara de su comando se enseña
   como declarado.
 - **Atiende mientras la pestaña esté abierta.** La que está encendida siempre es la del
