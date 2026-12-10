@@ -35,7 +35,7 @@ node -e '
 const f = process.argv[1], p = JSON.parse(require("fs").readFileSync(f, "utf8"))
 p.overrides = { ...(p.overrides || {}), "agent-base": "7.1.4", "http-proxy-agent": "7.0.2", "https-proxy-agent": "7.0.6", "socks-proxy-agent": "8.0.5" }
 require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n")' "$BUILD/package.json"
-cp -r "$REPO/bin" "$REPO/src" "$REPO/vendor" "$BUILD/"
+cp -r "$REPO/bin" "$REPO/src" "$BUILD/"
 cp -r "$REPO/lib/src" "$BUILD/lib/"
 cp "$REPO/packaging/kms-aws.mjs" "$BUILD/packaging/"
 cp "$HERE"/*.mjs "$BUILD/lambda/"
