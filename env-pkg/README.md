@@ -1,7 +1,7 @@
 # @dotrino/env
 
 Tus credenciales del vault en vez del `.env`. Es el mismo `dotrino-env` de
-[`@dotrino/vault`](https://www.npmjs.com/package/@dotrino/vault), publicado con nombre
+`@dotrino/vault`, publicado con nombre
 propio para llamarlo corto:
 
 ```sh
