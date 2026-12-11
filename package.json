@@ -76,6 +76,9 @@
         "lib-v": "lib",
         "env-v": "env-pkg"
       }
-    }
+    },
+    "decisions": [
+      "lib/src/core/delivered.decision.js"
+    ]
   }
 }
