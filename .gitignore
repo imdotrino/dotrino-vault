@@ -24,3 +24,6 @@ lib/package-lock.json
 lambda/build/
 # La base del proxio que levantan las e2e.
 proxy-data.db*
+# Restos con el token viejo de npm: no se suben.
+env-pkg/.npmrc
+lib/.npmrc
