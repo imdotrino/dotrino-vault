@@ -21,7 +21,6 @@ usage-stats.json
 lib/package-lock.json
 
 # tokens de publicación a npm — NUNCA commitear
-**/.npmrc
 lambda/build/
 # La base del proxio que levantan las e2e.
 proxy-data.db*
