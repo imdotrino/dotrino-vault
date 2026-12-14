@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { PAGE_BYTES } from '@dotrino/store/core'
+import { RELAY_MAX_CHARS } from '@dotrino/proxy-client'
 import { openThreadStore, STORE_READ_METHODS } from '../lib/src/core/threadStore.js'
 import { nodeDisk } from '../src/disk.js'
 
@@ -75,6 +76,27 @@ test('indexes and entries come in pages under the byte budget and cover everythi
   assert.equal(got, 120)
   assert.ok(calls >= 4, `more than one entries page (${calls})`)
   assert.throws(() => m.getThreadIndexes({ keys: 'inv.1' }), /keys must be a list/)
+  fs.rmSync(d, { recursive: true, force: true })
+})
+
+// «reply too big (542986 bytes): ask for less at a time» (2026-12-14, 350 canciones): la página de
+// 400 KB, cifrada, pasaba del tope de la respuesta y la sincronización entera se paraba.
+test('a full page fits in a reply once sealed, and one entry too big for any reply does not stop the rest', () => {
+  const d = tmp()
+  const { methods: m } = openThreadStore(nodeDisk(d))
+  const songs = Array.from({ length: 350 }, (_, i) => ({ id: `s${i}`, ts: i + 1, text: 'x'.repeat(3000) }))
+  songs.splice(10, 0, { id: 'huge', ts: 999, text: 'x'.repeat(500_000) })
+  m.importThreads({ threads: { songs } })
+  const got = []; const tooLarge = []
+  let refs = { songs: songs.map((e) => e.id) }
+  while (refs) {
+    const page = m.getEntries({ refs, maxBytes: 10_000_000 })   // ni pidiéndolo más grande
+    assert.ok(Math.ceil(bytes(page) / 3) * 4 + 2048 < RELAY_MAX_CHARS, 'the sealed reply fits')
+    got.push(...(page.threads.songs || []).map((e) => e.id)); tooLarge.push(...page.tooLarge.map((e) => e.id))
+    refs = page.rest
+  }
+  assert.equal(got.length, 350)
+  assert.deepEqual(tooLarge, ['huge'])
   fs.rmSync(d, { recursive: true, force: true })
 })
 

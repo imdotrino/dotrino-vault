@@ -1,6 +1,6 @@
 {
   "name": "@dotrino/vault",
-  "version": "0.131.0",
+  "version": "0.131.1",
   "description": "La bóveda de Dotrino como librería: el MISMO núcleo que el binario corriendo en el navegador (`@dotrino/vault/browser`), el mostrador de emparejamiento y el cliente de SERVICIO (Node): un proyecto se enrola una vez y jala sus credenciales del vault en vez del .env (`import '@dotrino/vault/config'`).",
   "type": "module",
   "main": "src/index.js",
@@ -79,7 +79,7 @@
   "peerDependencies": {
     "@dotrino/identity": ">=0.146.1",
     "@dotrino/proxy-client": ">=0.62.4",
-    "@dotrino/store": ">=0.13.0"
+    "@dotrino/store": ">=0.15.2"
   },
   "license": "MIT",
   "repository": {
@@ -90,7 +90,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "5.9.3",
-    "@dotrino/store": "0.15.1"
+    "@dotrino/store": "0.15.2"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

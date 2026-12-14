@@ -80,3 +80,24 @@ test('pasado el tope, las dos borran lo mismo y no lo devuelven', async () => {
   const r = pc.threads.methods.importThreads({ threads: { 'file:chat': [{ id: 'p0', ts: 1, big }] }, mode: 'merge' })
   assert.deepEqual(r.changed, [])
 })
+
+test('una entrada enorme que no encuentra camino no frena a las demás', async () => {
+  const sent = []
+  const threads = openThreadStore(memoryDisk())
+  const pc = { threads }
+  write(pc, 'songs', 'huge', 1, 'songbook.dotrino.com', { text: 'x'.repeat(600_000) })
+  for (let i = 0; i < 5; i++) write(pc, 'songs', 's' + i, i + 2, 'songbook.dotrino.com', { text: 'la' })
+  const logs = []
+  const backup = createSiblingBackup({
+    threads,
+    siblings: async () => ['nube'],
+    send: async (_to, body) => {
+      if (JSON.stringify(body).length > 512 * 1024) throw Object.assign(new Error('no direct road'), { code: 'needs-direct-or-config' })
+      sent.push(body)
+    },
+    log: (m) => logs.push(m)
+  })
+  await backup.handle('nube', { op: 'want', refs: { songs: ['huge', 's0', 's1', 's2', 's3', 's4'] } })
+  assert.deepEqual(sent.flatMap((b) => b.threads.songs || []).map((e) => e.id), ['s0', 's1', 's2', 's3', 's4'])
+  assert.match(logs.join('\n'), /needs-direct-or-config/)
+})
