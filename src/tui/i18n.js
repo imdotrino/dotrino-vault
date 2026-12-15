@@ -111,8 +111,7 @@ const es = {
     MAILBOX_REGION: 'buzón, opcional: región (us-east-1)',
     MAILBOX_ENDPOINT: 'buzón, opcional: https://… si no es AWS',
     MAILBOX_TTL_HOURS: 'buzón, opcional: horas que duran los enlaces (1-168)',
-    TUNNEL_PROVIDER: 'servidor propio: cloudflare (gratis, sin cuenta) o ngrok',
-    NGROK_AUTHTOKEN: 'solo con ngrok: tu authtoken'
+    TUNNEL_PROVIDER: 'servidor propio: cloudflare (gratis, sin cuenta)'
   },
   helpTransport: ['←→ pestaña', '↑↓', 'Enter poner lo que falta', 'v ver valor', 'r renombrar', 'x quitar', 'F5 refrescar', 'Esc bóvedas', 'l English', 'q salir'],
   // PERMISOS de un dispositivo (§9.1: se dice el beneficio, no el scope del cert).
@@ -753,8 +752,7 @@ const en = {
     MAILBOX_REGION: 'mailbox, optional: region (us-east-1)',
     MAILBOX_ENDPOINT: 'mailbox, optional: https://… if not AWS',
     MAILBOX_TTL_HOURS: 'mailbox, optional: hours links last (1-168)',
-    TUNNEL_PROVIDER: 'own server: cloudflare (free, no account) or ngrok',
-    NGROK_AUTHTOKEN: 'ngrok only: your authtoken'
+    TUNNEL_PROVIDER: 'own server: cloudflare (free, no account)'
   },
   helpTransport: ['←→ tab', '↑↓', 'Enter set what is missing', 'v show value', 'r rename', 'x remove', 'F5 refresh', 'Esc vaults', 'l Español', 'q quit'],
   titleCaps: 'Device permissions',
