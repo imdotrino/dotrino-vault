@@ -23,8 +23,12 @@ import { runStep } from '../lib/src/kek.js'
 import { PAIRING_TTL_MS } from '../lib/src/enroll.js'
 import { openLock } from './lock.mjs'
 
-/** Sin mensajes durante esto, la sesión termina (decidido por el dueño, 2026-10-17). */
-export const IDLE_MS = 60_000
+/**
+ * Sin mensajes durante esto, la sesión termina. Eran 60 s (dueño, 2026-10-17); el 2026-12-15 el dueño
+ * la bajó a 15 s: cada minuto despierta sin trabajo se paga, y la Nube de Seyacat llegó al 85 % de
+ * la capa gratuita de Lambda en medio mes. Lo que llega después lo encola el proxio y la despierta.
+ */
+export const IDLE_MS = 15_000
 /** Cada cuánto se sube al almacén lo que cambió mientras la sesión sigue. */
 export const SYNC_EVERY_MS = 2_000
 /** Cuánto espera una sesión nueva a que termine la anterior (que se está guardando). */

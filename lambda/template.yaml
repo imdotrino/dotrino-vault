@@ -243,7 +243,7 @@ Resources:
         S3Bucket: !If [New, !Ref ProfileBucket, !Sub 'dotrino-vault-${Name}-${AWS::AccountId}-${AWS::Region}']
         S3Key: !GetAtt Code.Key
       MemorySize: 1024
-      # El máximo de Lambda: una sesión dura hasta que pasan 60 s sin mensajes, o hasta poco
+      # El máximo de Lambda: una sesión dura hasta que pasan 15 s sin mensajes, o hasta poco
       # antes de este tope (ver `lambda/session.mjs`).
       Timeout: 900
       Role: !GetAtt Role.Arn
