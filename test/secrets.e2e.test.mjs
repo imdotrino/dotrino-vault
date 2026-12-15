@@ -15,6 +15,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { signWithDevice } from '@dotrino/identity/capabilities'
+import { sealedClient, sendSealedToVault, withRek } from './fixtures/sealed-client.mjs'
 
 const require = createRequire(import.meta.url)
 const proxyServerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dotrino-proxy', 'server.js')
@@ -167,7 +168,7 @@ test('un cert con sign + secrets:<ns>: enrollWithVault no persiste y fetchSecret
   // teléfono. Aquí se ve el modelo entero: lo que trae la invitación y lo que decides tú.
   assert.deepEqual([...me.caps].sort(), ['sign', 'unattended'])
   assert.equal(link.iss, qr.iss)
-  const secrets = await fetchSecrets({ ns: 'eco', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc })
+  const secrets = await fetchSecrets({ ns: 'eco', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc, acta: link.acta })
   assert.deepEqual(secrets, { BUFFER_API_KEY: 'b-789' })
 })
 
@@ -856,7 +857,7 @@ async function fetchSecretsFrom (dir) {
 async function fetchNsWithSavedCert (ns) {
   const { fetchSecrets, readServiceIdentity } = await import('../lib/src/service.js')
   const saved = readServiceIdentity(svcDir)
-  return fetchSecrets({ ns, proxyUrl: saved.proxy, masterPubkey: saved.iss, device: saved.device, cert: saved.cert })
+  return fetchSecrets({ ns, proxyUrl: saved.proxy, masterPubkey: saved.iss, device: saved.device, cert: saved.cert, acta: saved.acta })
 }
 
 test('un agente VIEJO consigue su llave de cifrado SIN re-enrolarse', async () => {
@@ -1281,7 +1282,7 @@ test('aparato con approval: pide en cada petición, el aparato con `approve` fir
   // ¿PUEDO ACTUALIZARME? (`update-ask`). Lo manda el aparato que tiene encendido SU
   // interruptor; la bóveda no mira ningún ajuste. Sin nadie que apruebe: sí, sin preguntar.
   const { askUpdateApproval, reportUpdated, reportUpdateNeedsRoot } = await import('../lib/src/service.js')
-  const pregunta = { product: '@dotrino/terminal-agent', version: '9.9.9', from: '9.9.8', proxyUrl, masterPubkey: vault.master, device: agent.device, cert: agent.cert, timeoutMs: 8000 }
+  const pregunta = { product: '@dotrino/terminal-agent', version: '9.9.9', from: '9.9.8', proxyUrl, masterPubkey: vault.master, device: agent.device, cert: agent.cert, acta: agent.acta, timeoutMs: 8000 }
   assert.deepEqual(await askUpdateApproval(pregunta), { ok: true, asked: false }, 'nadie aprueba: se actualiza solo')
   assert.equal(vault.listApprovals().length, 0, 'y no deja ningún pedido')
   await conAprobador()
@@ -1298,16 +1299,15 @@ test('aparato con approval: pide en cada petición, el aparato con `approve` fir
 
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
   const rpc = async (data, cert, device) => {
-    const c = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-    await c.connect()
+    const c = await sealedClient(proxyUrl)
     try {
-      const signed = { ...data, publickey: device.publickey, ts: Date.now() }
+      const signed = withRek(c, { ...data, publickey: device.publickey, ts: Date.now() })
       const { signature } = await signWithDevice({ privateJwk: device.privateJwk, data: signed })
       const res = new Promise((resolve, reject) => {
         c.on('message', (_f, p) => { if (p?.type === MSG.SECRETS_RESULT) resolve(p); else if (p?.type === MSG.ERROR) reject(new Error(p.error)) })
         setTimeout(() => reject(new Error('timeout')), 8000)
       })
-      c.sendByPubkey(vault.master, { type: MSG.SECRETS, data: signed, signature, cert })
+      await sendSealedToVault(c, vault, { type: MSG.SECRETS, data: signed, signature, cert })
       return await res
     } finally { c.close() }
   }
@@ -1532,16 +1532,15 @@ test('una consola sin `unattended` deja la escritura en espera: denegar la tira,
   const phoneCert = (await requestRenew({ master: vault.master, proxy: proxyUrl, device: phone.device, cert: phone.cert, acta: phone.acta })).cert
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
   const rpc = async (data) => {
-    const c = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-    await c.connect()
+    const c = await sealedClient(proxyUrl)
     try {
-      const signed = { ...data, publickey: phone.device.publickey, ts: Date.now() }
+      const signed = withRek(c, { ...data, publickey: phone.device.publickey, ts: Date.now() })
       const { signature } = await signWithDevice({ privateJwk: phone.device.privateJwk, data: signed })
       const res = new Promise((resolve, reject) => {
         c.on('message', (_f, p) => { if (p?.type === MSG.SECRETS_RESULT) resolve(p); else if (p?.type === MSG.ERROR) reject(new Error(p.error)) })
         setTimeout(() => reject(new Error('timeout')), 8000)
       })
-      c.sendByPubkey(vault.master, { type: MSG.SECRETS, data: signed, signature, cert: phoneCert })
+      await sendSealedToVault(c, vault, { type: MSG.SECRETS, data: signed, signature, cert: phoneCert })
       return (await res).body
     } finally { c.close() }
   }
@@ -1677,10 +1676,9 @@ test('un servicio ve sus revocaciones y el acta, pero NO la lista de aparatos', 
   })
 
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
-  const client = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-  await client.connect()
+  const client = await sealedClient(proxyUrl)
   try {
-    const data = { op: 'devices', publickey: device.publickey, ts: Date.now() }
+    const data = withRek(client, { op: 'devices', publickey: device.publickey, ts: Date.now() })
     const { signature } = await signWithDevice({ privateJwk: device.privateJwk, data })
     const res = await new Promise((resolve, reject) => {
       const off = client.on('message', (_f, p) => {
@@ -1688,7 +1686,7 @@ test('un servicio ve sus revocaciones y el acta, pero NO la lista de aparatos', 
         else if (p?.type === 'vault.error') { off(); reject(new Error(p.error)) }
       })
       setTimeout(() => { off(); reject(new Error('timeout')) }, 10000)
-      client.sendByPubkey(vault.master, { type: 'vault.devices', data, signature, cert })
+      sendSealedToVault(client, vault, { type: 'vault.devices', data, signature, cert }).catch(reject)
     })
     assert.ok(Array.isArray(res.revoked), 'se entera de las revocaciones')
     assert.ok(res.acta?.seq, 'y del acta vigente, que es con lo que juzga a quien le hable')
@@ -2059,7 +2057,7 @@ test('desatendido: se lleva las claves sin pedir, el aprobador recibe «delivere
   const orig = vault.client.sendByPubkey.bind(vault.client)
   vault.client.sendByPubkey = (pub, msg, opts) => { if (pub === tel.publickey) sent.push({ msg, opts }); return orig(pub, msg, opts) }
   try {
-    const args = { ns: 'desatendido', proxyUrl, masterPubkey: vault.master, device: svc.device, cert: svc.cert, enc: svc.enc, timeoutMs: 5000 }
+    const args = { ns: 'desatendido', proxyUrl, masterPubkey: vault.master, device: svc.device, cert: svc.cert, enc: svc.enc, acta: svc.acta, timeoutMs: 5000 }
     assert.deepEqual(await fetchSecrets(args), { TOKEN: 't-1' })
     const until = Date.now() + 5000
     while (!sent.some((s) => s.msg?.body?.ev === 'delivered') && Date.now() < until) await new Promise((r) => setTimeout(r, 50))
@@ -2100,11 +2098,11 @@ test('transport: el cajón se le sirve a todo aparato de la cuenta, aunque su ce
   await vault.setSecret('transport', 'TURN_URLS', 'turn:t.example.com:3478')
   await vault.setSecret('transport', 'TURN_SECRET', 's3cret')
 
-  const pide = (link) => fetchSecrets({ ns: 'transport', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc })
+  const pide = (link) => fetchSecrets({ ns: 'transport', proxyUrl, masterPubkey: link.iss, device: link.device, cert: link.cert, enc: link.enc, acta: link.acta })
   const esperado = { TURN_PROVIDER: 'coturn', TURN_URLS: 'turn:t.example.com:3478', TURN_SECRET: 's3cret' }
   assert.deepEqual(await pide(uno), esperado)
   assert.deepEqual(await pide(dos), esperado)
   // Otro cajón sigue pidiendo el scope y el cn: el de transporte no abre nada más.
   await vault.setSecret('proxy', 'X', '1')
-  await assert.rejects(fetchSecrets({ ns: 'proxy', proxyUrl, masterPubkey: uno.iss, device: uno.device, cert: uno.cert, enc: uno.enc }), /unauthorized/)
+  await assert.rejects(fetchSecrets({ ns: 'proxy', proxyUrl, masterPubkey: uno.iss, device: uno.device, cert: uno.cert, enc: uno.enc, acta: uno.acta }), /unauthorized/)
 })

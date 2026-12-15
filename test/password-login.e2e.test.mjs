@@ -23,6 +23,8 @@ import { client as opaqueClient } from '@dotrino/opaque'
 // la pestaña y la extensión: si esto tuviera su propia copia, la prueba dejaría de probar
 // que las tres cierran igual.
 import { sealDeviceKeys, openDeviceKeys, vaultChannel } from '../lib/src/passwordLogins.js'
+import { sealedClient, sendSealedToVault, withRek } from './fixtures/sealed-client.mjs'
+import { SEALED_REQUEST_TYPES } from '../lib/src/protocol.js'
 
 const require = createRequire(import.meta.url)
 const proxyServerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dotrino-proxy', 'server.js')
@@ -65,14 +67,15 @@ async function createLogin ({ user, password, label = 'equipo prestado' }) {
 
 /** Un navegador sin nada: se conecta al proxio y habla con la bóveda por su llave pública. */
 async function browser () {
-  const c = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-  await c.connect()
+  const c = await sealedClient(proxyUrl)
   const waiting = []
   c.on('message', (from, payload) => { for (const w of waiting) if (w.match(payload)) { waiting.splice(waiting.indexOf(w), 1); w.resolve(payload); break } })
   const ask = (msg, types) => new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('the vault did not answer: ' + msg.type)), 8000)
     waiting.push({ match: (p) => types.includes(p?.type), resolve: (p) => { clearTimeout(t); resolve(p) } })
-    c.sendByPubkey(vault.master, msg)
+    // Lo que firma un aparato va sellado (desde el 2026-12-15); la entrada con contraseña, no.
+    if (SEALED_REQUEST_TYPES.includes(msg.type)) sendSealedToVault(c, vault, msg).catch(reject)
+    else c.sendByPubkey(vault.master, msg)
   })
   return { client: c, ask, close: () => c.close() }
 }
@@ -119,7 +122,7 @@ test('a browser with no keys logs in with user and password, and what it gets re
     assert.equal(llaves.sign.x, creado.device.privateJwk.x, 'the signing key is the device one')
 
     // Y con ellas ya es un aparato de la cuenta: la bóveda lo reconoce como miembro.
-    const data = { op: 'check', publickey: creado.device.publickey, ts: Date.now() }
+    const data = withRek(b.client, { op: 'check', publickey: creado.device.publickey, ts: Date.now() })
     const { signature } = await signWithDevice({ privateJwk: llaves.sign, data })
     const checked = await b.ask({ type: MSG.CHECK, data, signature }, [MSG.CHECKED, MSG.ERROR])
     assert.equal(checked.type, MSG.CHECKED)
@@ -228,7 +231,7 @@ test('a closed login is not served, and it is told to leave with a signed notice
     await b.client.identify({ data: idData, signature: (await signWithDevice({ privateJwk: llaves.sign, data: idData })).signature, cert: entrada.cert })
 
     const pedirFirma = async () => {
-      const data = { op: 'sign', payload: { hola: 1 }, publickey: pub, ts: Date.now() }
+      const data = withRek(b.client, { op: 'sign', payload: { hola: 1 }, publickey: pub, ts: Date.now() })
       const { signature } = await signWithDevice({ privateJwk: llaves.sign, data })
       return b.ask({ type: MSG.SIGN, data, signature, cert: entrada.cert }, [MSG.SIGNED, MSG.ERROR])
     }

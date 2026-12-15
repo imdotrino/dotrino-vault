@@ -18,6 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { sealedClient, sendSealedToVault, withRek } from './fixtures/sealed-client.mjs'
 
 const require = createRequire(import.meta.url)
 const proxyServerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dotrino-proxy', 'server.js')
@@ -120,16 +121,15 @@ test('con quien apruebe: añadir es directo; editar pide aprobación (también c
   const phoneCert = (await requestRenew({ master: vault.master, proxy: proxyUrl, device: phone.device, cert: phone.cert, acta: phone.acta })).cert
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
   const aprobar = async (id) => {
-    const c = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-    await c.connect()
+    const c = await sealedClient(proxyUrl)
     try {
-      const data = { op: 'approve', id, publickey: phone.device.publickey, ts: Date.now() }
+      const data = withRek(c, { op: 'approve', id, publickey: phone.device.publickey, ts: Date.now() })
       const { signature } = await signWithDevice({ privateJwk: phone.device.privateJwk, data })
       const res = new Promise((resolve, reject) => {
         c.on('message', (_f, p) => { if (p?.type === MSG.SECRETS_RESULT) resolve(p); else if (p?.type === MSG.ERROR) reject(new Error(p.error)) })
         setTimeout(() => reject(new Error('timeout')), 8000)
       })
-      c.sendByPubkey(vault.master, { type: MSG.SECRETS, data, signature, cert: phoneCert })
+      await sendSealedToVault(c, vault, { type: MSG.SECRETS, data, signature, cert: phoneCert })
       return (await res).body
     } finally { c.close() }
   }

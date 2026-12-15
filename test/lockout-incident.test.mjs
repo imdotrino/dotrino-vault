@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { sealedClient, sendSealedToVault, withRek } from './fixtures/sealed-client.mjs'
 
 const require = createRequire(import.meta.url)
 const proxyServerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dotrino-proxy', 'server.js')
@@ -34,10 +35,9 @@ async function aparato (label, caps) {
 
 /** Manda un mensaje firmado a la bóveda y devuelve la respuesta (o lanza con el error). */
 async function pedir (who, type, data, okTypes) {
-  const c = new WebSocketProxyClient({ url: proxyUrl, enableWebRTC: false, autoReconnect: false })
-  await c.connect()
+  const c = await sealedClient(proxyUrl)
   try {
-    data = { ...data, publickey: who.pub, ts: Date.now() }
+    data = withRek(c, { ...data, publickey: who.pub, ts: Date.now() })
     const { signature } = await signWithDevice({ privateJwk: who.device.privateJwk, data })
     const res = new Promise((resolve, reject) => {
       c.on('message', (_f, p) => {
@@ -46,7 +46,7 @@ async function pedir (who, type, data, okTypes) {
       })
       setTimeout(() => reject(new Error('timeout')), 8000)
     })
-    c.sendByPubkey(vault.master, { type, data, signature, cert: who.cert })
+    await sendSealedToVault(c, vault, { type, data, signature, cert: who.cert })
     return await res
   } finally { c.close() }
 }

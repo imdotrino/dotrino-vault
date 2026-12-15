@@ -84,21 +84,19 @@ test('lo que pide el aparato y lo que contesta la bóveda no lleva nada en claro
   assert.ok(!logs.some((l) => /UNSEALED/.test(l)), 'la bóveda no vio ninguna petición en claro')
 })
 
-test('MIGRACIÓN (caduca 2026-12-15): un cliente viejo en claro se atiende y se dice', async () => {
+test('pasada la fecha (2026-12-15), una petición en claro se rechaza y se dice por qué', async () => {
   const dev = await pair()
-  logs = []
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
   const client = new WebSocketProxyClient({ url: proxyUrl, autoReconnect: false })
   await client.connect()
   try {
     const data = { op: 'devices', publickey: dev.device.publickey, ts: Date.now() }
     const { signature } = await signWithDevice({ privateJwk: dev.device.privateJwk, data })
-    const got = new Promise((resolve) => client.on('message', (_f, p, meta) => { if (p?.type === MSG.DEVICES_RESULT || p?.type === MSG.ERROR) resolve({ p, meta }) }))
+    const got = new Promise((resolve) => client.on('message', (_f, p) => { if (p?.type === MSG.DEVICES_RESULT || p?.type === MSG.ERROR) resolve(p) }))
     client.sendByPubkey(dev.master, { type: MSG.DEVICES, data, signature, cert: dev.cert })
-    const { p, meta } = await got
-    assert.equal(p.type, MSG.DEVICES_RESULT, 'antes de la fecha, se atiende')
-    assert.equal(meta.sealed, false, 'y en claro, porque no trajo a dónde sellar la respuesta')
-    assert.ok(logs.some((l) => /vault\.devices arrived UNSEALED .* until 2026-12-15/.test(l)), 'y se dice en el log')
+    const p = await got
+    assert.equal(p.type, MSG.ERROR, 'en claro ya no se atiende')
+    assert.match(p.error, /must be sealed/)
   } finally { client.close() }
 })
 
