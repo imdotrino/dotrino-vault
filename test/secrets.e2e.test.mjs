@@ -1720,7 +1720,10 @@ test('una respuesta demasiado grande se cambia por un error, no revienta el sock
     v.client.send = (to, obj) => { enviados.push(obj); return original(to, obj) }
 
     // Se pide una respuesta imposible por el mismo camino que usa el mostrador.
-    v.reply('token-de-prueba', { type: 'vault.devices.result', relleno: 'x'.repeat(900 * 1024) })
+    // Por encima de cualquier tope: `RELAY_MAX_CHARS` era ~768 KB y desde proxy-client 0.72.0 son
+    // 34 MB (lo grande va en partes). La carpeta `lib/` de la release instala la última, así que la
+    // prueba no puede depender de cuál le tocó.
+    v.reply('token-de-prueba', { type: 'vault.devices.result', relleno: 'x'.repeat(40 * 1024 * 1024) })
 
     assert.equal(enviados.length, 1, 'se contesta: callarse es el fallo que se está cerrando')
     assert.equal(enviados[0].type, 'vault.error', 'y lo que sale es un error, no el mensajón')
