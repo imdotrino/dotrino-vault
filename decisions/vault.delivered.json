@@ -1,0 +1,6 @@
+{
+  "decision": "vault.delivered",
+  "rules": [
+    { "when": { "unattended": true, "approvers": true, "recent": false, "named": true }, "expect": { "tell": "list" }, "note": "Dueño, 2026-12-15: lo que se lleva un aparato desatendido no timbra el teléfono; queda solo en la lista de movimientos." }
+  ]
+}

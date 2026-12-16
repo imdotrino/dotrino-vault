@@ -60,6 +60,8 @@ async function aprobarYPermitir (code) {
 }
 
 let proxy, proxyUrl, vault, svcDir
+/** @type {string[]} */
+const vaultLog = []
 
 /**
  * Que haya ALGUIEN que pueda aprobar. Desde 2026-09-24 una cuenta sin aprobadores no pide
@@ -90,7 +92,8 @@ before(async () => {
   // indiagnosticable: se ve que el servicio no puede abrir su cajón y nada más — la razón
   // («wrong password» al abrir la copia de recuperación, por ejemplo) la dice la bóveda en
   // un log que este arnés estaba tirando.
-  vault = await startVault({ dir: tmp('vault-e2e-'), proxyUrl, log: process.env.VAULT_LOG ? console.error : () => {} })
+  // `vaultLog` guarda lo que dice la bóveda, para las pruebas que miran qué hizo sin timbrar.
+  vault = await startVault({ dir: tmp('vault-e2e-'), proxyUrl, log: (...a) => { vaultLog.push(a.join(' ')); if (process.env.VAULT_LOG) console.error(...a) } })
   svcDir = tmp('svc-e2e-')
 })
 
@@ -2036,15 +2039,14 @@ test('un pedido que nadie contesta se vuelve a pedir cada vez más espaciado (no
   assert.equal(unansweredDelay(30), 6 * 60 * min, 'con tope de 6 h')
 })
 
-test('desatendido: se lleva las claves sin pedir, el aprobador recibe «delivered» con asunto sellado, una vez por hora', async () => {
+// Dueño, 2026-12-15: lo que se lleva un aparato desatendido ya no timbra el teléfono; queda solo
+// en la lista de movimientos de la bóveda (decisión `vault.delivered`).
+test('desatendido: se lleva las claves sin pedir, NO timbra al aprobador y queda en la lista, una vez por hora', async () => {
   const { enrollWithVault, fetchSecrets } = await import('../lib/src/service.js')
   const { makeDeviceKey } = await import('@dotrino/identity/capabilities')
   const { makeEncKeypair } = await import('@dotrino/proxy-client')
-  const { openWrap, decryptWithCek } = await import('@dotrino/identity/content')
-  const { MSG } = await import('../src/protocol.js')
   const ttl = 30 * 24 * 60 * 60 * 1000
 
-  // Un aprobador CON llave de cifrado: es a ella a la que va sellado el asunto del timbre.
   const tel = await makeDeviceKey()
   const telEnc = await makeEncKeypair()
   await vault.identity.admitMember({ pub: tel.publickey, encPub: telEnc.encPub, label: 'teléfono', caps: ['sign', 'approve'] })
@@ -2059,26 +2061,20 @@ test('desatendido: se lleva las claves sin pedir, el aprobador recibe «delivere
   const sent = []
   const orig = vault.client.sendByPubkey.bind(vault.client)
   vault.client.sendByPubkey = (pub, msg, opts) => { if (pub === tel.publickey) sent.push({ msg, opts }); return orig(pub, msg, opts) }
+  const listed = () => vaultLog.filter((l) => l.includes('delivered:') && l.includes('of desatendido') && l.includes('in the activity list, no ring'))
   try {
     const args = { ns: 'desatendido', proxyUrl, masterPubkey: vault.master, device: svc.device, cert: svc.cert, enc: svc.enc, acta: svc.acta, timeoutMs: 5000 }
     assert.deepEqual(await fetchSecrets(args), { TOKEN: 't-1' })
     const until = Date.now() + 5000
-    while (!sent.some((s) => s.msg?.body?.ev === 'delivered') && Date.now() < until) await new Promise((r) => setTimeout(r, 50))
-    const ev = sent.filter((s) => s.msg?.type === MSG.ADMIN_EVENT && s.msg.body?.ev === 'delivered')
-    assert.equal(ev.length, 1, 'el aprobador se entera')
-    assert.equal(ev[0].msg.body.kind, 'secrets'); assert.equal(ev[0].msg.body.ns, 'desatendido'); assert.equal(ev[0].msg.body.label, 'cron')
-    assert.notEqual(ev[0].opts?.quiet, true, 'suena')
-    // EL ASUNTO: sellado al teléfono, y solo él lo abre.
-    const { wrap, envelope } = ev[0].msg.ring
-    const cek = await openWrap({ wrap, myEncPrivateKey: telEnc.privateKey })
-    const asunto = JSON.parse(await decryptWithCek({ cek, envelope }))
-    assert.equal(asunto.ev, 'delivered'); assert.equal(asunto.ns, 'desatendido'); assert.equal(asunto.label, 'cron')
-    assert.ok(!JSON.stringify(ev[0].msg.ring).includes('desatendido'), 'el asunto no va en claro')
+    while (listed().length === 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 50))
+    assert.equal(listed().length, 1, 'queda apuntado en la lista')
+    assert.equal(sent.filter((s) => s.msg?.body?.ev === 'delivered').length, 0, 'no timbra al aprobador')
 
-    // Otra vez dentro de la hora: se entrega, y NO se vuelve a timbrar.
+    // Otra vez dentro de la hora: se entrega, y no se apunta de nuevo.
     assert.deepEqual(await fetchSecrets(args), { TOKEN: 't-1' })
     await new Promise((r) => setTimeout(r, 500))
-    assert.equal(sent.filter((s) => s.msg?.body?.ev === 'delivered').length, 1, 'una vez por aparato, cajón y hora')
+    assert.equal(listed().length, 1, 'una vez por aparato, cajón y hora')
+    assert.equal(sent.filter((s) => s.msg?.body?.ev === 'delivered').length, 0)
   } finally { vault.client.sendByPubkey = orig }
 })
 
