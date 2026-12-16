@@ -15,7 +15,7 @@ grep -q "^version = \"$VERSION\"" desktop/Cargo.toml || { echo "desktop/Cargo.to
 # La ventana (desktop/, Rust) va dentro del .deb, el .rpm y el tarball.
 command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 export PATH=$HOME/.cargo/bin:$PATH
-# rpmbuild no viene en la imagen de CodeBuild (Ubuntu).
+# rpmbuild: la imagen del worker (dotrino-forge/ci/image) ya lo trae; esto queda para otra máquina.
 command -v rpmbuild >/dev/null || { apt-get update -qq && apt-get install -y -qq rpm >/dev/null; }
 
 rm -rf dist
