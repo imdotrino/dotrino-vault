@@ -14,18 +14,12 @@ rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "t
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1", features = ["process", "io-util", "io-std", "sync", "rt"] }
-# El icono de la bandeja (`--tray`): se pinta del mismo PNG de la ventana.
-image = { version = "0.25", default-features = false, features = ["png"] }
+# El icono de la bandeja (`--tray`): el mismo crate que usa el nodo.
+dotrino-tray = { git = "https://github.com/imdotrino/dotrino-tray", rev = "aaae5e3" }
 
-# Linux: el icono de la bandeja por D-Bus (StatusNotifierItem), sin GTK.
-[target.'cfg(target_os = "linux")'.dependencies]
-ksni = "0.3"
-
-# Windows: el idioma de la interfaz (no hay LANG), volver a abrirse tras actualizar y el icono
-# de la bandeja (`--tray`).
+# Windows: el idioma de la interfaz (no hay LANG) y volver a abrirse tras actualizar.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Recovery", "Win32_UI_WindowsAndMessaging"] }
-tray-icon = { version = "0.28", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Recovery"] }
 
 # La elige el destino en `build.rs` (las dependencias de build se eligen por la máquina que
 # compila, y el .exe se compila también desde Linux).

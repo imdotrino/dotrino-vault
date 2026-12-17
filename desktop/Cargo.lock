@@ -885,18 +885,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "dotrino-tray"
+version = "0.1.0"
+source = "git+https://github.com/imdotrino/dotrino-tray?rev=aaae5e3#aaae5e353728ce7c9be9a68aa09fac7587a9ed54"
+dependencies = [
+ "image",
+ "ksni",
+ "tokio",
+ "tray-icon",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "dotrino-vault-desktop"
 version = "0.207.4"
 dependencies = [
+ "dotrino-tray",
  "iced",
- "image",
- "ksni",
  "open",
  "rfd",
  "serde",
  "serde_json",
  "tokio",
- "tray-icon",
  "windows-sys 0.61.2",
  "winresource",
 ]
