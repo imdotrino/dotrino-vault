@@ -2105,3 +2105,37 @@ test('transport: el cajón se le sirve a todo aparato de la cuenta, aunque su ce
   await vault.setSecret('proxy', 'X', '1')
   await assert.rejects(fetchSecrets({ ns: 'proxy', proxyUrl, masterPubkey: uno.iss, device: uno.device, cert: uno.cert, enc: uno.enc, acta: uno.acta }), /unauthorized/)
 })
+
+// UN SERVICIO ENROLADO ANTES DE QUE SE GUARDARA EL ACTA (2026-12-17). Sin acta no sabe a quién
+// sellar, y desde el corte del 2026-12-15 no hay petición en claro: los proxios se quedaron sin
+// FCM ni APNs. La saca de la caché de actas del proxio y la adopta solo si la bóveda del alta
+// puede sellarla y no va por detrás de lo ya visto.
+test('un servicio sin acta guardada la saca de la caché del proxio y recibe sus secretos', async () => {
+  const { fetchSecrets, readServiceIdentity } = await import('../lib/src/service.js')
+  const { atRestFor } = await import('../lib/src/atrest.js')
+  const file = (d) => path.join(d, 'service-identity.json')
+  const withoutActa = (patch = {}) => {
+    const d = tmp('svc-sin-acta-')
+    fs.cpSync(svcDir, d, { recursive: true })
+    const rec = readServiceIdentity(svcDir)
+    delete rec.acta
+    fs.writeFileSync(file(d), atRestFor(d).encrypt(JSON.stringify({ ...rec, ...patch })), { mode: 0o600 })
+    assert.equal(readServiceIdentity(d).acta, undefined)
+    return d
+  }
+  const { acta } = await vault.identity.profileActa()
+  const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
+  const c = new WebSocketProxyClient({ url: proxyUrl, autoReconnect: false, enableWebRTC: false })
+  await c.connect()
+  await c.putActa(acta)
+  c.close()
+
+  const d = withoutActa()
+  assert.deepEqual(await fetchSecrets({ dir: d }), await fetchSecrets({ dir: svcDir }))
+  assert.equal(readServiceIdentity(d).acta?.seq, acta.seq, 'la deja guardada')
+
+  // Un acta más vieja que la ya vista no se adopta: el pedido no sale.
+  const old = withoutActa({ actaSeq: acta.seq + 1 })
+  await assert.rejects(fetchSecrets({ dir: old, timeoutMs: 3000 }))
+  assert.equal(readServiceIdentity(old).acta, undefined)
+})
