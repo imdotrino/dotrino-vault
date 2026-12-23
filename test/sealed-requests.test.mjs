@@ -15,7 +15,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { enrollDevice, requestDevices, requestApproval, checkMembership } from '@dotrino/identity/vault/remote.js'
 import { makeDeviceEncKey, signWithDevice } from '@dotrino/identity/capabilities'
-import { SEALED_REQUEST_TYPES, unsealedRequestsAllowed, UNSEALED_REQUESTS_UNTIL, MSG } from '../lib/src/protocol.js'
+import { SEALED_REQUEST_TYPES, MSG } from '../lib/src/protocol.js'
 
 const require = createRequire(import.meta.url)
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -84,11 +84,14 @@ test('lo que pide el aparato y lo que contesta la bóveda no lleva nada en claro
   assert.ok(!logs.some((l) => /UNSEALED/.test(l)), 'la bóveda no vio ninguna petición en claro')
 })
 
-test('pasada la fecha (2026-12-15), una petición en claro se rechaza y se dice por qué', async () => {
+test('una petición en claro se rechaza y se dice por qué, también con el reloj atrasado a noviembre', async () => {
   const dev = await pair()
   const { WebSocketProxyClient } = await import('@dotrino/proxy-client')
   const client = new WebSocketProxyClient({ url: proxyUrl, autoReconnect: false })
   await client.connect()
+  // Hasta el 2026-12-15 se toleraba el claro mirando el reloj: con uno atrasado, seguía pasando.
+  const now = Date.now
+  Date.now = () => Date.UTC(2026, 10, 10)
   try {
     const data = { op: 'devices', publickey: dev.device.publickey, ts: Date.now() }
     const { signature } = await signWithDevice({ privateJwk: dev.device.privateJwk, data })
@@ -97,13 +100,10 @@ test('pasada la fecha (2026-12-15), una petición en claro se rechaza y se dice 
     const p = await got
     assert.equal(p.type, MSG.ERROR, 'en claro ya no se atiende')
     assert.match(p.error, /must be sealed/)
-  } finally { client.close() }
+  } finally { Date.now = now; client.close() }
 })
 
-test('la ventana de la migración tiene fecha y se cierra', () => {
-  assert.equal(new Date(UNSEALED_REQUESTS_UNTIL).toISOString(), '2026-12-15T00:00:00.000Z')
-  assert.equal(unsealedRequestsAllowed(UNSEALED_REQUESTS_UNTIL - 1), true)
-  assert.equal(unsealedRequestsAllowed(UNSEALED_REQUESTS_UNTIL), false)
+test('todo lo que un aparato pide con su firma exige el sobre', () => {
   for (const t of [MSG.SECRETS, MSG.STORE, MSG.ADMIN, MSG.DEVICES, MSG.RENEW, MSG.CHECK, MSG.SIGN]) assert.ok(SEALED_REQUEST_TYPES.includes(t), t)
 })
 

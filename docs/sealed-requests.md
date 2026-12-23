@@ -54,25 +54,23 @@ bóvedas de la cuenta.
 | el **acta** publicada (`vault.admin.event`, `acta-put`/`acta-get`) | es pública y firmada por diseño; ver §4 |
 | `vault.error` de la puerta (`too-many-tries`, `request-unsealed`, `no-reply-key`) | se dice antes de saber a dónde sellar; no lleva nada del aparato |
 
-## 3. Migración — caduca el 2026-12-15
+## 3. Sin sobre no hay petición
 
-Las bóvedas se actualizan solas, los clientes no todos a la vez. Hasta el **2026-12-15 (UTC)**:
+Hasta el 2026-12-15 las dos puntas toleraban el claro mirando la fecha. Ese código ya no existe
+(dueño, 2026-12-23: «nada tiene que pasar en claro», nunca): con el reloj atrasado seguía
+funcionando.
 
-- **la bóveda** atiende una petición de esos tipos que llega en claro (`SEALED_REQUEST_TYPES`
-  de `lib/src/protocol.js`) y lo dice en el log, una vez por tipo y hora:
-  `vault.devices arrived UNSEALED from an old client: served until 2026-12-15 (migration)`.
-  Desde esa fecha la rechaza con `request-unsealed`. El replicador hace lo mismo.
-- **el cliente** (identity, `@dotrino/vault/service`, remote-agent, nativo) manda en claro si no
-  hay a quién sellar (`no-vault-key`, `no-encpub`) y acepta una respuesta en claro de una bóveda
-  vieja, y lo dice. Desde esa fecha falla con `vault-unsealable` / ignora la respuesta.
+- **La bóveda** rechaza con `request-unsealed` una petición de esos tipos (`SEALED_REQUEST_TYPES`
+  de `lib/src/protocol.js`) que llega sin sellar. El replicador hace lo mismo.
+- **El cliente** (identity, `@dotrino/vault/service`, remote-agent, nativo) falla con
+  `vault-unsealable` si no hay a quién sellar, e ignora una respuesta sin sellar.
+- **Lo que se contesta tarde** (un pedido que alguien aprueba minutos después) sale por su canal
+  sellado o, si la bóveda ya no lo recuerda, por la cola del aparato **sellado a la `rek`** de
+  aquella petición (`replyLate`, `lib/src/core/vault.js`). Nunca en claro.
 
-Pruebas: `test/sealed-requests.test.mjs` (vault: el cable, el cliente viejo, la fecha),
-`test/vault-seal.test.mjs` (identity), `VaultSealTests.swift` y `VaultSealTest.kt`. **Quitar
-los dos repliegues en cuanto pase la fecha.**
-
-No sube `VAULT_PROTOCOL`: durante la migración el cable es compatible en los dos sentidos (un
-cliente nuevo habla con una bóveda vieja —su pilar abre el sobre y contesta en claro— y uno viejo
-con una nueva). Lo que corta es la fecha, no el protocolo.
+Pruebas: `test/wire-nothing-in-clear.test.mjs` (el cable entero, contra nombres conocidos),
+`test/sealed-requests.test.mjs`, `test/vault-seal.test.mjs` (identity), `VaultSealTests.swift` y
+`VaultSealTest.kt`.
 
 ## 4. Pendiente
 
@@ -82,4 +80,4 @@ con una nueva). Lo que corta es la fecha, no el protocolo.
 - **El emparejamiento**, como dice §2.
 - **Las demás copias nativas** (`dotrino-terminal`, `dotrino-messenger`, `dotrino-padel-contador`,
   `dotrino-passmanager`, `dotrino-recorder` tienen `dotrino-native` como submódulo): tienen que
-  subir el submódulo antes del 2026-12-15.
+  subir el submódulo para quedarse sin el repliegue.

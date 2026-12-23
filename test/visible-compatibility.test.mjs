@@ -48,7 +48,7 @@ test('la bóveda apunta la versión donde YA comprueba la firma', () => {
 test('la bóveda anuncia lo suyo en cada respuesta', () => {
   const src = leer('lib/src/core/vault.js')
   const i = src.indexOf('const reply = (to, obj) => {')
-  assert.match(src.slice(i, i + 900), /v: MI_VERSION/)
+  assert.match(src.slice(i, i + 1600), /v: MI_VERSION/)
 })
 
 test('se ve en la lista de dispositivos: en el mensaje y en la CLI', () => {

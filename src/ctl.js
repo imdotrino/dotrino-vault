@@ -2761,7 +2761,7 @@ async function cmdReplica (args) {
         console.log('  Esperando…')
       }
     })
-    openReplicaStore(dir).setLink({ device: r.device, cert: r.cert, iss: r.iss, proxy: r.proxy })
+    openReplicaStore(dir).setLink({ device: r.device, cert: r.cert, iss: r.iss, proxy: r.proxy, acta: r.acta })
     console.log('\n  Listo: este replicador ya está en la cuenta.')
     console.log('  Arráncalo con:  dotrino-vault replica run\n')
     return

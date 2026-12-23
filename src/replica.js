@@ -26,7 +26,8 @@ import os from 'node:os'
 import { WebSocketProxyClient, makeEncKeypair, exportEncPrivate, importEncPrivate, isEncPub } from '@dotrino/proxy-client'
 import { signWithDevice, verifyDeviceSig, verifyChain, pubkeyId, keyLabel } from '@dotrino/identity/capabilities'
 import { verifyActa, memberCan, memberCanReadSecrets, sealKeyAt, sealersOf } from '@dotrino/identity/acta'
-import { MSG, drawerChainScope, isValidSecretsNs, unsealedRequestsAllowed, UNSEALED_REQUESTS_UNTIL_TEXT } from '../lib/src/protocol.js'
+import { MSG, drawerChainScope, isValidSecretsNs } from '../lib/src/protocol.js'
+import { sendToVault } from '@dotrino/identity/vault-seal'
 import { FRESH_WINDOW_MS } from '../lib/src/enroll.js'
 import { seal } from '../lib/src/sealed.js'
 import { atRestFor } from './atrest.js'
@@ -163,7 +164,7 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
   // CONTESTAR es por la CONEXIÓN (`send`) y no por la llave (`sendByPubkey`): `from` es el
   // identificador de quien escribe en el proxio, no su pubkey. Mandar por llave a un `from`
   // no falla — se va a la nada, y quien preguntó se queda esperando el plazo entero.
-  // Por llave solo se habla con la BÓVEDA (`link.iss`), que es a quien queremos alcanzar
+  // Por llave solo se habla con la BÓVEDA (`tellVault`), que es a quien queremos alcanzar
   // aunque no esté conectada ahora mismo.
 
   /**
@@ -182,6 +183,11 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
   await client.connect()
   // El sobre lo arma el pilar (`identifyAs`), que le pone el destinatario.
   await client.identifyAs({ publickey: link.device.publickey, sign: (d) => sign(d) })
+  // LA LLAVE DE TRANSPORTE, ANUNCIADA ANTES DE SALUDAR. El pilar la anuncia por detrás al
+  // identificarse, y el saludo hace que la bóveda conteste con un empujón SELLADO a ella: si
+  // preguntara antes de que esté, no tendría a qué sellar y no mandaría nada.
+  await client.announceEncPub({ publickey: link.device.publickey, encPub: transport.encPub, sign: (d) => sign(d) })
+    .catch((e) => log(`[replica] could not announce the transport key (${e.code || 'error'}): ${e.message} — the vault cannot seal to this replica`))
   log(`[replica] ${id} · connected to ${url}`)
   log(`[replica] record #${store.seq}${store.acta ? '' : ' · no record yet: waiting for the vault'}`)
 
@@ -201,14 +207,41 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
   await registerWake()
 
   /**
+   * EL ACTA CON LA QUE SE SABE A QUIÉN SELLARLE: la del último empujón; recién enrolado, la que
+   * trajo el emparejamiento; y en una réplica enrolada antes de que se guardara, la que el proxio
+   * tiene de la cuenta, que solo vale si la selló la bóveda que la enroló.
+   */
+  async function knownActa () {
+    if (store.acta || store.link.acta) return store.acta || store.link.acta
+    const kept = /** @type {any[]} */ (await client.getActas(link.iss))
+    for (const acta of kept.sort((a, b) => (b?.seq || 0) - (a?.seq || 0))) {
+      if (acta?.sealedBy === link.iss && (await verifyActa({ acta })).ok) return acta
+    }
+    return null
+  }
+
+  /** DECIRLE A LA BÓVEDA POR DÓNDE VAMOS, sellado a ella. Callado: no despierta a una dormida. */
+  async function tellVault ({ quiet = false } = {}) {
+    const ack = { op: 'replica.ack', publickey: link.device.publickey, seq: store.seq, ts: Date.now() }
+    await sendToVault(client, { dest: link.iss, acta: await knownActa(), payload: { type: MSG.REPLICA_ACK, body: ack, signature: (await sign(ack)).signature }, quiet })
+  }
+
+  /**
    * UN EMPUJÓN DE LA BÓVEDA. Va firmado con la llave de sellado que el acta nombra, así
    * que se comprueba de dónde viene antes de guardar nada. Y se comprueba contra el acta
    * QUE VIENE, después de verificar que la selló la maestra que este replicador conoce:
    * fiarse de la que ya tiene impediría para siempre recibir una nueva.
    */
-  async function onPush (from, p) {
+  async function onPush (p, meta) {
     const body = p?.body
     if (!body || body.op !== 'replica.push') return
+    // Una bóveda anterior a la 0.208 empuja sin sellar. Va firmado, así que se guarda, y se dice:
+    // lo que hay que actualizar es la bóveda. Se deja de aceptar con el corte del plan
+    // «nada en claro», cuando todas las bóvedas de la cuenta sellen.
+    if (!meta?.sealed && !unsealedPushTold) {
+      unsealedPushTold = true
+      log('[replica] the vault pushed UNSEALED: whoever runs the proxy could read the drawer names — update the vault')
+    }
     const acta = body.acta || store.acta
     if (!acta) return log('[replica] a push arrived with no record and none is stored: ignored')
     // LAS DOS SON MAESTRA (`docs/replicas.md` §11.5): vale la que enroló a este replicador o una
@@ -228,8 +261,7 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
     }
     log(`[replica] record #${store.seq} · ${Object.keys(body.bundles || {}).length} bundle(s) stored`)
     await registerWake()
-    const ack = { op: 'replica.ack', publickey: link.device.publickey, seq: store.seq, ts: Date.now() }
-    client.send(from, { type: MSG.REPLICA_ACK, body: ack, signature: (await sign(ack)).signature })
+    await tellVault({ quiet: true })
   }
 
   /**
@@ -264,24 +296,17 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
     const ek = p?.data?.ek
     if (!isValidSecretsNs(ns) || typeof ek !== 'string') return
     // LO QUE SE CONTESTA VUELVE SELLADO a la llave de un solo uso de la petición (`data.rek`)
-    // cuando la petición vino sellada. En claro solo durante la migración (caduca 2026-12-15).
+    // Una petición sin sellar no se atiende.
     const rek = p?.data?.rek
-    const send = (obj) => {
-      if (meta?.sealed && isEncPub(rek)) {
-        return client.sendSealedTo(from, obj, { peerEncPub: rek, pilar: true })
-          .catch((e) => log(`[replica] could not send a sealed reply (${e.code || 'error'}): ${e.message}`))
-      }
-      client.send(from, obj)
-    }
     if (!meta?.sealed) {
-      if (!unsealedRequestsAllowed()) {
-        log('[replica] a secrets request arrived UNSEALED: refused (the migration window is over)')
-        return client.send(from, { type: MSG.ERROR, error: 'replica: requests must be sealed — update the client', code: 'request-unsealed' })
-      }
-      if (!unsealedTold) { unsealedTold = true; log(`[replica] a secrets request arrived UNSEALED from an old client: served until ${UNSEALED_REQUESTS_UNTIL_TEXT} (migration), then refused`) }
-    } else if (!isEncPub(rek)) {
+      log('[replica] a secrets request arrived UNSEALED: refused')
+      return client.send(from, { type: MSG.ERROR, error: 'replica: requests must be sealed — update the client', code: 'request-unsealed' })
+    }
+    if (!isEncPub(rek)) {
       return client.send(from, { type: MSG.ERROR, error: 'replica: a sealed request needs data.rek to seal the reply to', code: 'no-reply-key' })
     }
+    const send = (obj) => client.sendSealedTo(from, obj, { peerEncPub: rek, pilar: true })
+      .catch((e) => log(`[replica] could not send a sealed reply (${e.code || 'error'}): ${e.message}`))
     if (!store.acta) return send({ type: MSG.ERROR, error: 'replica: no record yet' })
     const no = (error) => send({ type: MSG.ERROR, error })
     const acta = store.acta
@@ -329,11 +354,11 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
   /** Todo lo que DECIDE algo se contesta que no, y se dice por qué. */
   const NO_DECIDE = new Set([MSG.ENROLL, MSG.ADMIN, MSG.RENEW, MSG.RENOUNCE, MSG.SIGN, MSG.ACTA_SEALED])
 
-  let unsealedTold = false
+  let unsealedPushTold = false
   client.on('message', (from, p, meta) => {
     onActivity?.()
     const t = p?.type
-    if (t === MSG.REPLICA_PUSH) return onPush(from, p).catch((e) => log('[replica] push: ' + e.message))
+    if (t === MSG.REPLICA_PUSH) return onPush(p, meta).catch((e) => log('[replica] push: ' + e.message))
     if (t === MSG.SECRETS) return onSecrets(from, p, meta).catch((e) => log('[replica] secrets: ' + e.message))
     if (NO_DECIDE.has(t)) {
       log(`[replica] refused "${t}": a replica hands things out, it does not decide`)
@@ -348,10 +373,7 @@ export async function runReplica ({ dir = replicaDir(), proxyUrl, wakeUrl = null
   // conexión: si la bóveda va por delante, contesta con un empujón. Sin esto, un
   // replicador recién encendido se queda vacío hasta que alguien cambie algo — y el
   // empujón del propio enrolamiento se manda cuando este proceso todavía no existe.
-  const greeting = { op: 'replica.ack', publickey: link.device.publickey, seq: store.seq, ts: Date.now() }
-  try {
-    client.sendByPubkey(link.iss, { type: MSG.REPLICA_ACK, body: greeting, signature: (await sign(greeting)).signature })
-  } catch (e) { log('[replica] could not say hello to the vault: ' + e.message) }
+  await tellVault().catch((e) => log(`[replica] could not say hello to the vault (${e.code || 'error'}): ${e.message}`))
 
   log('[replica] ready · it hands out what the vault already signed, and nothing else')
   return {

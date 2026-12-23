@@ -265,7 +265,7 @@ export async function enrollReplica ({ store, dir, invitation, account, req, dea
           .catch((e) => log(`[vault-lambda] could not leave the pairing code: ${e.message}`))
       }
     })
-    rs.setLink({ device: r.device, cert: r.cert, iss: r.iss, proxy: r.proxy })
+    rs.setLink({ device: r.device, cert: r.cert, iss: r.iss, proxy: r.proxy, acta: r.acta })
     await mirror.push()
     const deviceId = await keyLabel(r.device.publickey)
     log(`[vault-lambda] replica ${deviceId} enrolled`)

@@ -51,9 +51,8 @@ async function freshClient ({ proxyUrl, dir = '.dotrino-vault-device' }) {
   return client
 }
 
-const warn = (line) => console.error(line)
 /** Manda a la bóveda SELLADO a las bóvedas que nombra `acta`. */
-const toVault = (client, masterPubkey, acta, payload) => sendToVault(client, { dest: masterPubkey, acta, payload, warn })
+const toVault = (client, masterPubkey, acta, payload) => sendToVault(client, { dest: masterPubkey, acta, payload })
 
 /** Identifica la conexión bajo la pubkey de dispositivo D (para ser direccionable). */
 async function identifyAsDevice (client, device) {
@@ -66,7 +65,7 @@ function waitFor (client, predicate, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const off = client.on('message', (_from, payload, meta) => {
       if (!payload || typeof payload !== 'object' || !predicate(payload)) return
-      if (payload.type !== MSG.ERROR && !acceptReply({ meta, type: payload.type, warn })) return
+      if (payload.type !== MSG.ERROR && !acceptReply({ meta })) return
       cleanup(); resolve(payload)
     })
     const t = setTimeout(() => { cleanup(); reject(new Error('timeout waiting for the vault response')) }, timeoutMs)
