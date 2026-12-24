@@ -46,6 +46,7 @@ function isClosed (body) {
   if (body == null) return true
   if (typeof body !== 'object') return false
   if (body.sealed) return true                                   // el sobre del pilar o el de la bóveda de la app
+  if (body.v === 1 && body.invite?.ct) return true               // el saludo de un emparejamiento, cerrado con la invitación
   if (typeof body.t === 'string') return true                    // el saludo del pilar (`helloTo`): una llave pública
   return false
 }
@@ -60,6 +61,13 @@ export async function startWire (proxyServerPath) {
   const db = path.join(dir, 'proxy.db')
   process.env.NODE_ENV = 'test'
   process.env.PROXY_DB_FILE = db
+  // CON IDENTIDAD DE NODO, como en producción: sin ella no da citas de emparejamiento, y se probaría
+  // solo la invitación larga, que casi nadie usa.
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+  const service = path.join(dir, 'vault-service')
+  fs.mkdirSync(service)
+  fs.writeFileSync(path.join(service, 'service-identity.json'), JSON.stringify({ v: 1, ns: 'proxy', device: { publickey: JSON.stringify(await crypto.subtle.exportKey('jwk', publicKey)), privateJwk: await crypto.subtle.exportKey('jwk', privateKey) } }))
+  process.env.VAULT_SERVICE_DIR = service
 
   const WS = require(path.join(path.dirname(proxyServerPath), 'node_modules', 'ws'))
   const { send, emit } = WS.prototype
@@ -72,7 +80,7 @@ export async function startWire (proxyServerPath) {
   const url = `ws://127.0.0.1:${await proxy.start(0)}`
 
   /** Lo que hay en el disco del proxio ahora mismo: la base y su diario. */
-  const disk = () => fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f)).toString('latin1')).join('\n')
+  const disk = () => fs.readdirSync(dir).filter((f) => f !== 'vault-service').map((f) => fs.readFileSync(path.join(dir, f)).toString('latin1')).join('\n')
 
   return {
     url,
