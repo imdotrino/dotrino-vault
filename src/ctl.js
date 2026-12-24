@@ -42,6 +42,7 @@ import * as hw from './hwkeys.js'
 import { isNewer } from './update.js'
 import { COMM_CN } from '../lib/src/core/commKey.js'
 import { machineLine } from '@dotrino/identity/machine'
+import { deprecationFor, deprecationText, deprecationSummary } from '../lib/src/deprecation.js'
 import * as vc from './vaultControl.js'
 
 const dir = dataDir()
@@ -153,6 +154,10 @@ function cmdStatus () {
     console.log('  ⚠ el servicio corre la versión %s (binario instalado: %s).', s.version, VERSION)
     console.log('    Si acabas de actualizar, se pone al día solo en uno o dos minutos. Si no:  %s', RESTART_HINT)
   }
+  // FUNCIONA Y CONVIENE SUBIRLA. Solo lo puede ver un programa más nuevo que el servicio, o quien
+  // traiga un registro que ya lo diga: el registro viaja dentro de cada versión.
+  const own = deprecationFor({ product: 'vaultd', version: s.version || VERSION }, { os: process.platform })
+  if (own) console.log('    %s%s%s', D, deprecationText(own), Z)
   console.log('  fingerprint : %s', s.fingerprint || (s.profiles?.length ? '—' : 'sin cuenta todavía (créala con  dotrino-vault profile add <nombre>  o únete con  dotrino-vault join)'))
   console.log('  proxy       : %s', s.proxy)
   console.log('  pid         : %s%s', s.pid, up ? '' : ' (no responde)')
@@ -192,7 +197,11 @@ function cmdStatus () {
   const profiles = s.profiles || []
   if (profiles.length) {
     console.log('  perfiles    : %d', profiles.length)
-    for (const p of profiles) console.log('    %s %s', p.current ? '*' : ' ', describeProfile(p))
+    for (const p of profiles) {
+      console.log('    %s %s', p.current ? '*' : ' ', describeProfile(p))
+      const behind = deprecationSummary((p.running || []).map((r) => deprecationFor(r, { os: r.os })))
+      if (behind) console.log('      %s%s · míralos con:  dotrino-vault members%s%s', D, behind, p.current ? '' : ` --profile ${p.id}`, Z)
+    }
     if (profiles.length > 1) console.log('    (el * es el perfil activo; los demás siguen atendiendo a sus dispositivos)')
   }
   if (!up) process.exitCode = 1
@@ -629,6 +638,10 @@ async function cmdMembers () {
   // misma que se enseña al emparejar y en la lista de miembros.
   const profileId = await deviceIdOf(record.profileId).catch(() => '????-????')
   console.log('\n%sPerfil%s %s · acta #%d\n', B, Z, profileId, record.seq)
+  const deprecated = new Map(record.members.map((m) => [m.pub, deprecationFor(m.running, { os: m.machine?.os })]))
+  const ownDeprecated = deprecationFor(record.vault, { os: process.platform })
+  const behind = deprecationSummary([...deprecated.values(), ownDeprecated])
+  if (behind) console.log('  %s%s%s\n', D, behind, Z)
   // Para decir de QUÉ bóveda es cada llave de comunicación.
   const idOf = new Map(record.members.map((x) => [x.pub, x.id]))
   for (const m of record.members) {
@@ -679,7 +692,9 @@ async function cmdMembers () {
     if (machineLine(m.machine)) console.log('      %s%s%s', D, machineLine(m.machine), Z)
     if (m.running) {
       const v = `${m.running.product} ${m.running.version}`
-      if (m.running.compatible) console.log('      %scorre %s%s', D, v, Z)
+      const old = deprecated.get(m.pub)
+      if (old) console.log('      %s%s%s', D, deprecationText(old), Z)
+      else if (m.running.compatible) console.log('      %scorre %s%s', D, v, Z)
       else console.log('      %s⚠ corre %s · %s%s', R, v, m.running.reason, Z)
     }
     // LO QUE NECESITA Y EL ACTA NO LE DA (`needs` de su anuncio, dueño 2026-10-27). Se dice
@@ -693,6 +708,7 @@ async function cmdMembers () {
   if (record.vault) {
     console.log('\n  %sEsta bóveda corre %s %s (protocolo %d)%s',
       D, record.vault.product, record.vault.version, record.vault.protocol, Z)
+    if (ownDeprecated) console.log('  %s%s%s', D, deprecationText(ownDeprecated), Z)
   }
   console.log('\n  Cambiar permisos:  dotrino-vault caps <ID> +sign | -sign | +store | -store | +read | -read | +admin | +approve | +passwords | +sealer | +unattended | +replica | +terminal | +desktop')
   console.log('  Dispositivo o servicio: dotrino-vault caps <ID> +secrets:<cajón>  (servicio)  ·  -secrets:<cajón>  (dispositivo)')

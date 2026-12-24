@@ -47,6 +47,7 @@ import { startDaemonService, restartDaemonService } from '../service.js'
 import { DEVICE_CAPS } from '@dotrino/identity/acta'
 import { machineLine } from '@dotrino/identity/machine'
 import { groupMembers, isCommKey } from '../../lib/src/core/memberGroups.js'
+import { deprecationFor, deprecationSummary } from '../../lib/src/deprecation.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -530,6 +531,11 @@ function deviceRows (st, t) {
   if (!devices.length) {
     rows.push({ text: t.muted(i.noDevices), sel: false })
   }
+  // FUNCIONAN Y CONVIENE SUBIRLOS: cuántos, arriba y en gris. Cuál, en su fila; el porqué, en la
+  // consola web y en `dotrino-vault members`, que tienen sitio para una frase.
+  const oldOf = (d) => deprecationFor(d.running, { os: d.machine?.os })
+  const behind = deprecationSummary(devices.map(oldOf), st.lang === 'en' ? 'en' : 'es')
+  if (behind) rows.push({ text: t.muted(' ' + behind), sel: false }, { text: '', sel: false })
   // PERMISOS SIN GUARDAR en uno o varios aparatos: se dice ARRIBA y se marca cada uno con
   // `*`, porque G los firma todos juntos y hay que ver qué entra antes de pulsarlo.
   const draft = draftChanges(st)
@@ -564,9 +570,10 @@ function deviceRows (st, t) {
     //
     // Un aparato que todavía no ha hablado desde que arrancamos no sale: `null` es «no lo
     // sé», y escribir «desconocido» en cada fila sería ruido, no información.
+    const old = oldOf(d)
     const running = d.running
       ? (d.running.compatible
-          ? t.muted(`  ${i.runs}:${d.running.version}`)
+          ? t.muted(`  ${i.runs}:${d.running.version}${old && old.available !== 'no' ? ` · ${i.worthUpdating(old.to)}` : ''}`)
           : t.warn(`  ${i.mismatch(d.running.product, d.running.version)}`))
       : ''
     const extra = (d.certCount > 1 ? t.muted(`  certs:${d.certCount}`) : '') +

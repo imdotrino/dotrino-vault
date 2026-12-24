@@ -1,6 +1,6 @@
 {
   "name": "@dotrino/vault",
-  "version": "0.134.0",
+  "version": "0.134.1",
   "description": "La bóveda de Dotrino como librería: el MISMO núcleo que el binario corriendo en el navegador (`@dotrino/vault/browser`), el mostrador de emparejamiento y el cliente de SERVICIO (Node): un proyecto se enrola una vez y jala sus credenciales del vault en vez del .env (`import '@dotrino/vault/config'`).",
   "type": "module",
   "main": "src/index.js",
@@ -52,6 +52,9 @@
     "./device-info": {
       "import": "./src/deviceInfo.js"
     },
+    "./deprecation": {
+      "import": "./src/deprecation.js"
+    },
     "./atrest": {
       "import": "./src/atrest.js"
     },
@@ -99,7 +102,7 @@
     "@dotrino/compat": "0.5.1",
     "@dotrino/opaque": "0.1.1",
     "@dotrino/passmanager": "0.19.2",
-    "@dotrino/roadmap": "0.4.104",
+    "@dotrino/roadmap": "0.4.109",
     "@dotrino/update": "0.17.0",
     "ws": "8.21.0"
   },

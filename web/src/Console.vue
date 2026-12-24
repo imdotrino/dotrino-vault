@@ -30,6 +30,7 @@ import { Identity } from '@dotrino/identity'
 // El permiso → scope lo dice el acta, no una tabla copiada aquí.
 import { capScope, DEVICE_CAPS } from '@dotrino/identity/acta'
 import { machineLine } from '@dotrino/identity/machine'
+import { deprecationFor, deprecationText, deprecationSummary } from '@dotrino/vault/deprecation'
 // El QR, el del ecosistema: dibujarlo y leerlo (cámara o foto) con @dotrino/qr.
 import { qrSvg } from '@dotrino/qr/svg'
 import { scanFrame, scanImageFile } from '@dotrino/qr'
@@ -919,6 +920,8 @@ const siblingCertBySub = ref(new Map())
 const devices = computed(() => members.value.map((m) => {
   const cert = certBySub.value.get(m.pub) || null
   const sib = cert ? null : siblingCertBySub.value.get(m.pub) || null
+  const machine = machineBySub.value.get(m.pub) || m.machine
+  const running = runningBySub.value.get(m.pub) || null
   return {
     ...m,
     exp: cert?.exp || null,
@@ -927,10 +930,13 @@ const devices = computed(() => members.value.map((m) => {
     noAccess: !cert && !sib && !m.isMaster && !m.cn && !!certBySub.value.size,
     // Su papel lo emitió otra bóveda de la cuenta: se dice cuál.
     certBy: sib ? (members.value.find((x) => x.pub === sib.by)?.label || sib.byId || '') : null,
-    running: runningBySub.value.get(m.pub) || null,
+    running,
+    // FUNCIONA Y CONVIENE SUBIRLO (`@dotrino/vault/deprecation`). Se mira aquí y no en la bóveda:
+    // el registro viaja en cada versión, y el de esta página es el más nuevo.
+    deprecated: deprecationFor(running, { os: machine?.os }),
     missing: missingBySub.value.get(m.pub) || [],
     // Dónde corre (`@dotrino/identity/machine`): lo último que dijo, o lo que dijo al entrar.
-    machine: machineLine(machineBySub.value.get(m.pub) || m.machine),
+    machine: machineLine(machine),
     // `undefined` = no aprueba, o la bóveda no lo dice (anterior a 0.146): no se pinta.
     notified: (m.caps || []).includes('approve') && notifiedBySub.value.has(m.pub) ? notifiedBySub.value.get(m.pub) : undefined
   }
@@ -941,6 +947,14 @@ const devices = computed(() => members.value.map((m) => {
  * debajo—, aparatos y servicios. La regla es la de la TUI (`lib/src/core/memberGroups.js`).
  */
 const deviceGroups = computed(() => groupMembers(devices.value))
+
+/** Lo mismo para la bóveda que se administra, que no dice su versión en la lista sino aparte. */
+const vaultDeprecated = computed(() => {
+  const pub = chosen.value?.master || members.value.find((m) => m.isMaster)?.pub
+  const machine = machineBySub.value.get(pub) || members.value.find((m) => m.pub === pub)?.machine
+  return deprecationFor(vaultRunning.value, { os: machine?.os })
+})
+const deprecatedLine = computed(() => deprecationSummary([...devices.value.map((d) => d.deprecated), vaultDeprecated.value], props.lang))
 
 /** ¿Alguna de las deudas de variables es de otra bóveda de la cuenta? */
 const pendingForVault = computed(() => pendingVars.value.some((p) => (p.members || []).some((x) => members.value.find((m) => m.id === x.id)?.isMaster)))
@@ -2745,6 +2759,7 @@ onBeforeUnmount(() => { clearInterval(selfTimer) })
         <button class="btn sm" data-testid="caps-save" :disabled="busy === 'caps-save'" @click="saveCaps">{{ t.caps_save }}</button>
         <button class="btn ghost sm" data-testid="caps-discard" :disabled="busy === 'caps-save'" @click="discardCaps">{{ t.caps_discard }}</button>
       </div>
+      <p v-if="deprecatedLine" class="muted" data-testid="deprecated-summary">{{ deprecatedLine }}</p>
       <ul class="members" data-testid="members">
         <!-- CERRADA. Va arriba del todo porque cambia lo que se puede hacer en el resto de
              la pantalla: sin esto, quitar un aparato fallaba con un error y nadie sabía
@@ -2797,7 +2812,7 @@ onBeforeUnmount(() => { clearInterval(selfTimer) })
             <!-- DÓNDE CORRE: sistema, máquina y si es navegador, extensión o app. Con
                  tres aparatos que se llaman igual, es lo que dice cuál es cuál. -->
             <span v-if="m.machine" class="tag runs" :data-testid="'machine-' + m.id">{{ m.machine }}</span>
-            <span v-if="m.running" class="tag" :class="m.running.compatible ? 'runs' : 'out'"
+            <span v-if="m.running && !m.deprecated" class="tag" :class="m.running.compatible ? 'runs' : 'out'"
                   :data-testid="'runs-' + m.id" :title="m.running.reason || ''">
               {{ m.running.compatible ? t.dev_runs(m.running.version) : t.dev_mismatch(m.running.product, m.running.version) }}
             </span>
@@ -2809,6 +2824,9 @@ onBeforeUnmount(() => { clearInterval(selfTimer) })
             <span v-if="m.notified !== undefined" class="tag runs" :data-testid="'notify-' + m.id">{{ m.notified ? t.dev_notify_yes : t.dev_notify_unknown }}</span>
             <code class="mid">{{ m.id }}</code>
           </div>
+          <!-- FUNCIONA, Y CONVIENE SUBIRLO: a la vista sin desplegar la fila, y en gris porque no
+               es un fallo ni bloquea nada. -->
+          <p v-if="m.deprecated" class="muted svc-note" :data-testid="'deprecated-' + m.id">{{ deprecationText(m.deprecated, lang) }}</p>
           <template v-if="openMembers.has(m.pub)">
           <p v-if="m.noAccess" class="muted svc-note">{{ t.dev_nocert_b }}</p>
           <div class="caps">
@@ -2871,6 +2889,7 @@ onBeforeUnmount(() => { clearInterval(selfTimer) })
       <p v-if="vaultRunning" class="muted vault-runs" data-testid="vault-runs">
         {{ t.vault_runs(vaultRunning.product, vaultRunning.version, vaultRunning.protocol) }}
       </p>
+      <p v-if="vaultDeprecated" class="muted vault-runs" data-testid="vault-deprecated">{{ deprecationText(vaultDeprecated, lang) }}</p>
       <!-- Y DE QUÉ BUILD ES ESTA PÁGINA. Va aquí, pegado a lo anterior, porque las dos
            contestan la misma pregunta: qué está corriendo de verdad. -->
       <p v-if="thisBuild" class="muted vault-runs" data-testid="this-build">
